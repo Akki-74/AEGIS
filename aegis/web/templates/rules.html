@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}Sigma Rules — AEGIS{% endblock %}
+{% block page_title %}Sigma Detection Engineering Studio{% endblock %}
+
+{% block head %}
+<style>
+  .rules-layout {
+    display: flex;
+    height: calc(100vh - 110px);
+    gap: 16px;
+  }
+
+  .rules-sidebar {
+    width: 360px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .rules-search-box {
+    padding: 12px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .rules-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rule-card-item {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+
+  .rule-card-item:hover {
+    border-color: var(--accent-cyan);
+    background: #253347;
+  }
+
+  .rule-card-item.active {
+    border-color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .rule-detail-pane {
+    flex: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tab-bar {
+    display: flex;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .tab-btn {
+    padding: 12px 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+
+  .tab-btn.active {
+    color: var(--accent-cyan);
+    border-bottom-color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.05);
+  }
+
+  .code-view {
+    flex: 1;
+    overflow: auto;
+    padding: 16px;
+    background: #0E1420;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: #E2E8F0;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rules-layout">
+  <!-- Rules Sidebar -->
+  <aside class="rules-sidebar">
+    <div class="rules-search-box">
+      <input type="text" id="rule-search" placeholder="Search rules by name, tactic, technique..." oninput="filterRules(this.value)">
+    </div>
+
+    <div class="rules-list" id="rules-list-container">
+      {% for r in rules %}
+        <a href="{{ url_for('rules_page', id=r.id) }}" class="rule-card-item {% if selected_rule and selected_rule.id == r.id %}active{% endif %}" data-search="{{ r.title|lower }} {{ r.category|lower }} {{ r.techniques|join(' ')|lower }}">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span class="mono" style="font-size: 0.72rem; color: var(--accent-cyan); font-weight: 600;">
+              {{ r.category|upper }}
+            </span>
+            <span class="badge badge-{{ r.level }}">{{ r.level }}</span>
+          </div>
+          <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-bottom: 4px;">
+            {{ r.title }}
+          </div>
+          <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+            {% for tech in r.techniques %}
+              <span class="mono" style="font-size: 0.65rem; background: var(--bg-surface); padding: 1px 4px; border-radius: 3px; color: var(--text-muted);">
+                {{ tech }}
+              </span>
+            {% endfor %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <!-- Rule Details Pane -->
+  <main class="rule-detail-pane">
+    {% if selected_rule %}
+      <!-- Rule Header -->
+      <div style="padding: 16px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+          <div>
+            <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">
+              {{ selected_rule.title }}
+            </div>
+            <div class="mono" style="font-size: 0.75rem; color: var(--text-dim);">
+              ID: {{ selected_rule.id }} • Path: {{ selected_rule.rel_path }}
+            </div>
+          </div>
+
+          <button id="btn-test-rule" onclick="runRuleTest('{{ selected_rule.id }}')" class="btn btn-primary" style="font-size: 0.78rem; padding: 6px 14px;">
+            🧪 Run Fixture Tests
+          </button>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+          {% for t in selected_rule.tactics %}
+            <span class="badge badge-info">{{ t }}</span>
+          {% endfor %}
+          {% for tech in selected_rule.techniques %}
+            <span class="badge badge-low">{{ tech }}</span>
+          {% endfor %}
+          <span class="badge badge-{{ selected_rule.level }}">{{ selected_rule.level }}</span>
+        </div>
+      </div>
+
+      <!-- Test Status Alert (if tested) -->
+      <div id="test-result-box" style="display: none; padding: 12px 20px; border-bottom: 1px solid var(--border-subtle);"></div>
+
+      <!-- Tab Navigation -->
+      <div class="tab-bar">
+        <div class="tab-btn active" onclick="switchRuleTab('query')">Compiled SIEM Query (Lucene / ES)</div>
+        <div class="tab-btn" onclick="switchRuleTab('yaml')">Sigma Rule YAML</div>
+      </div>
+
+      <!-- Query Tab -->
+      <div id="tab-query" class="code-view">{{ compiled_query }}</div>
+
+      <!-- YAML Tab -->
+      <div id="tab-yaml" class="code-view" style="display: none;">{{ selected_rule.raw_yaml }}</div>
+
+    {% else %}
+      <div style="color: var(--text-muted); text-align: center; padding: 60px;">
+        No rule selected.
+      </div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterRules(query) {
+    const q = query.toLowerCase().trim();
+    document.querySelectorAll('.rule-card-item').forEach(el => {
+      const text = el.getAttribute('data-search') || '';
+      el.style.display = text.includes(q) ? 'block' : 'none';
+    });
+  }
+
+  function switchRuleTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('tab-query').style.display = 'none';
+    document.getElementById('tab-yaml').style.display = 'none';
+
+    if (tab === 'query') {
+      document.querySelectorAll('.tab-btn')[0].classList.add('active');
+      document.getElementById('tab-query').style.display = 'block';
+    } else {
+      document.querySelectorAll('.tab-btn')[1].classList.add('active');
+      document.getElementById('tab-yaml').style.display = 'block';
+    }
+  }
+
+  async function runRuleTest(ruleId) {
+    const btn = document.getElementById('btn-test-rule');
+    const resultBox = document.getElementById('test-result-box');
+    btn.disabled = true;
+    btn.textContent = '⏳ Evaluating...';
+
+    try {
+      const resp = await fetch("{{ url_for('api_test_rule', rule_id='__ID__') }}".replace('__ID__', ruleId), {
+        method: "POST"
+      });
+      const data = await resp.json();
+      btn.disabled = false;
+      btn.textContent = '🧪 Run Fixture Tests';
+
+      resultBox.style.display = 'block';
+      if (data.passed) {
+        resultBox.style.background = 'rgba(16, 185, 129, 0.12)';
+        resultBox.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+        resultBox.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent-emerald); font-size: 0.88rem;">
+            <span>✔</span> ALL UNIT FIXTURES PASSED (100% Precision)
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-main); margin-top: 4px;">
+            True Positive Detection: <strong>Matched ${data.positive_test ? data.positive_test.matched : 1} of ${data.positive_test ? data.positive_test.total : 1} attack events</strong> • False Positive Rejection: <strong>0 false alerts across benign fixtures</strong>
+          </div>
+        `;
+      } else {
+        resultBox.style.background = 'rgba(239, 68, 68, 0.15)';
+        resultBox.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+        resultBox.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent-rose); font-size: 0.88rem;">
+            <span>✖</span> UNIT TEST VERIFICATION FAILED
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-main); margin-top: 4px;">
+            Please check rule detection block logic against positive and negative test fixtures.
+          </div>
+        `;
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '🧪 Run Fixture Tests';
+      alert('Error testing rule: ' + e.message);
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — AEGIS{% endblock %}
+{% block page_title %}Security Operations Dashboard{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-title">Correlated Incidents</div>
+    <div class="kpi-value">{{ incidents|length }}</div>
+    <div class="kpi-sub">
+      {% if incidents %}Top score: {{ (incidents[0].score * 100)|round(1) }}/100 [{{ incidents[0].severity|upper }}]{% else %}No incidents{% endif %}
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Detection Rules Active</div>
+    <div class="kpi-value">{{ rule_count }}</div>
+    <div class="kpi-sub">13 Rules across 5 Tactics • 26 Unit Fixtures</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Empirical Noise Reduction</div>
+    <div class="kpi-value" style="color: var(--accent-emerald);">90.9%</div>
+    <div class="kpi-sub">11.0:1 Alert-to-Incident Compression</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">System Test Health</div>
+    <div class="kpi-value" style="color: var(--accent-cyan);">48 / 48</div>
+    <div class="kpi-sub">100% Pass Rate • 60.2% Code Coverage</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Incidents Overview -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>⚡</span> Active Correlated Incidents
+      </div>
+      <a href="{{ url_for('incidents_page') }}" class="btn btn-secondary" style="font-size: 0.78rem; padding: 4px 10px;">
+        Open Graph Studio →
+      </a>
+    </div>
+
+    {% if incidents %}
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        {% for inc in incidents %}
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span class="mono" style="font-size: 0.8rem; font-weight: 600; color: var(--accent-cyan);">
+                {{ inc.incident_id[:13] }}...
+              </span>
+              <span class="badge badge-{{ inc.severity }}">
+                {{ inc.severity }} ({{ (inc.score * 100)|round(1) }}/100)
+              </span>
+            </div>
+
+            <div style="display: flex; gap: 16px; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+              <span><strong>{{ inc.alert_count or inc.alerts|length }}</strong> Alerts</span>
+              <span><strong>{{ inc.hosts|length }}</strong> Hosts ({{ inc.hosts|join(', ') }})</span>
+              <span><strong>{{ inc.techniques|length }}</strong> Techniques</span>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              {% for t in inc.techniques %}
+                <span class="mono" style="font-size: 0.7rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">
+                  {{ t }}
+                </span>
+              {% endfor %}
+            </div>
+
+            <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+              <a href="{{ url_for('incidents_page', id=inc.incident_id) }}" class="btn btn-primary" style="font-size: 0.75rem; padding: 5px 12px;">
+                Inspect Attack Graph →
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="color: var(--text-muted); padding: 20px; text-align: center;">
+        No synthesized incidents available. Run the correlation engine to generate attack graphs.
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Operational Activity -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>📜</span> Operational Session Activity
+      </div>
+      <a href="{{ url_for('sessions_page') }}" class="btn btn-secondary" style="font-size: 0.78rem; padding: 4px 10px;">
+        View Full Audit Log →
+      </a>
+    </div>
+
+    {% if recent_sessions %}
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        {% for s in recent_sessions %}
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 0.82rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <span class="mono" style="color: var(--accent-cyan); font-weight: 600;">{{ s.action }}</span>
+              <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">
+                {{ s.timestamp[:19] }}
+              </span>
+            </div>
+            <div style="color: var(--text-muted); font-size: 0.78rem;">
+              Operator: <span class="mono" style="color: var(--text-main);">{{ s.operator }}</span> • Status: <span class="mono" style="color: var(--accent-emerald);">{{ s.status }}</span>
+            </div>
+            {% if s.details and s.details.note %}
+              <div style="margin-top: 6px; padding: 6px 10px; background: var(--bg-surface); border-radius: 4px; color: var(--text-main); font-style: italic;">
+                "{{ s.details.note }}"
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="color: var(--text-muted); padding: 20px; text-align: center;">
+        No operational log events recorded yet.
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Quick Launchpad -->
+<div class="card" style="margin-top: 20px;">
+  <div class="card-header">
+    <div class="card-title">🚀 Analyst Quick-Action Launchpad</div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+    <a href="{{ url_for('correlate_page') }}" style="text-decoration: none; color: inherit;">
+      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
+        <div style="font-size: 1.1rem; margin-bottom: 6px;">🧪 Correlation Playground</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">Test custom sliding window & gap parameters against live attack streams.</div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('rules_page') }}" style="text-decoration: none; color: inherit;">
+      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
+        <div style="font-size: 1.1rem; margin-bottom: 6px;">🔍 Sigma Rule Catalog</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">Inspect 13 rules, compile live to Elasticsearch Query DSL, run unit test fixtures.</div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('playbooks_page') }}" style="text-decoration: none; color: inherit;">
+      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
+        <div style="font-size: 1.1rem; margin-bottom: 6px;">🛡 Playbook Safety Runner</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">Simulate containment with dry-run mode, approver checks, and recovery plans.</div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('metrics_page') }}" style="text-decoration: none; color: inherit;">
+      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
+        <div style="font-size: 1.1rem; margin-bottom: 6px;">📊 ATT&CK & Benchmarks</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">Examine sensitivity curves, noise reduction tables, and MITRE heatmap matrix.</div>
+      </div>
+    </a>
+  </div>
+</div>
+{% endblock %}

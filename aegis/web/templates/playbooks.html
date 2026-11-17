@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+
+{% block title %}Playbook Runner — AEGIS{% endblock %}
+{% block page_title %}Incident Response & Safe Containment Studio{% endblock %}
+
+{% block head %}
+<style>
+  .pb-layout {
+    display: flex;
+    height: calc(100vh - 110px);
+    gap: 16px;
+  }
+
+  .pb-sidebar {
+    width: 340px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 12px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .pb-card-item {
+    padding: 14px;
+    border-radius: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    transition: all 0.15s ease;
+  }
+
+  .pb-card-item:hover {
+    border-color: var(--accent-cyan);
+    background: #253347;
+  }
+
+  .pb-card-item.active {
+    border-color: var(--accent-cyan);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .pb-main-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+
+  .step-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    background: rgba(56, 189, 248, 0.2);
+    color: var(--accent-cyan);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pb-layout">
+  <!-- Playbooks List -->
+  <aside class="pb-sidebar">
+    <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; margin-bottom: 4px;">
+      Available Playbooks
+    </div>
+
+    {% for pb in playbooks %}
+      <a href="{{ url_for('playbooks_page', file=pb.filename) }}" class="pb-card-item {% if selected_playbook and selected_playbook.filename == pb.filename %}active{% endif %}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <span class="mono" style="font-size: 0.75rem; color: var(--accent-cyan); font-weight: 600;">
+            {{ pb.filename }}
+          </span>
+          <span class="badge badge-high">{{ pb.severity_threshold or 'HIGH' }}</span>
+        </div>
+        <div style="font-size: 0.88rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">
+          {{ pb.name }}
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.4;">
+          {{ pb.description[:110] }}...
+        </div>
+      </a>
+    {% endfor %}
+  </aside>
+
+  <!-- Playbook Details & Safe Execution Runner -->
+  <main class="pb-main-pane">
+    {% if selected_playbook %}
+      <!-- Playbook Overview Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div style="font-size: 1.2rem; font-weight: 800; color: var(--text-main); margin-bottom: 4px;">
+              {{ selected_playbook.name }}
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">
+              {{ selected_playbook.description }}
+            </div>
+          </div>
+          <span class="badge badge-critical">{{ selected_playbook.severity_threshold|upper }} PRIORITY</span>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 16px;">
+          <span>Trigger Techniques:</span>
+          {% for t in selected_playbook.trigger_techniques %}
+            <span class="mono" style="background: var(--bg-elevated); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong); color: var(--accent-cyan);">
+              {{ t }}
+            </span>
+          {% endfor %}
+        </div>
+
+        <!-- Steps List -->
+        <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-main); margin-bottom: 10px;">
+          CONTAINMENT WORKFLOW STEPS ({{ selected_playbook.steps|length }})
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          {% for s in selected_playbook.steps %}
+            <div class="step-card">
+              <div class="step-num">{{ s.id }}</div>
+              <div style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                  <span class="mono" style="font-size: 0.82rem; font-weight: 700; color: var(--accent-cyan);">
+                    action: {{ s.action }}
+                  </span>
+                  <span style="font-size: 0.72rem; color: var(--text-dim);">
+                    Tools: {{ s.tools|join(', ') if s.tools else 'N/A' }}
+                  </span>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">
+                  {{ s.description }}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Execution Form with Safety Guardrails -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🛡 Safety-First Execution Console</div>
+          <span class="status-badge" style="background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: var(--accent-cyan);">
+            Guardrails Active
+          </span>
+        </div>
+
+        <form id="playbook-exec-form" onsubmit="event.preventDefault(); runPlaybookExecution();">
+          <div class="grid-2" style="margin-bottom: 14px;">
+            <div>
+              <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">
+                Target Hosts (comma-separated):
+              </label>
+              <input type="text" id="target-hosts" class="mono" placeholder="WS01, DC01" value="{% if incidents and incidents[0].hosts %}{{ incidents[0].hosts|join(', ') }}{% else %}WS01{% endif %}">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Endpoints to apply network isolation or forensic collection.</div>
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">
+                Target User Accounts (comma-separated):
+              </label>
+              <input type="text" id="target-users" class="mono" placeholder="victim_user, admin" value="{% if incidents and incidents[0].users %}{{ incidents[0].users|join(', ') }}{% else %}victim_user{% endif %}">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Accounts for Kerberos purge or password reset.</div>
+            </div>
+          </div>
+
+          <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <div>
+                <strong style="font-size: 0.85rem; color: var(--text-main);">Execution Safety Mode:</strong>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">Dry-run simulates all actions safely without altering live infrastructure.</div>
+              </div>
+
+              <div style="display: flex; gap: 12px; align-items: center;">
+                <label style="font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                  <input type="radio" name="mode" value="dry_run" checked onchange="toggleApprovalField(false)">
+                  <strong style="color: var(--accent-emerald);">Dry-Run (Simulation)</strong>
+                </label>
+                <label style="font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                  <input type="radio" name="mode" value="live" onchange="toggleApprovalField(true)">
+                  <strong style="color: var(--accent-rose);">Live Execution</strong>
+                </label>
+              </div>
+            </div>
+
+            <div id="approval-box" style="display: none; border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 10px;">
+              <label style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--accent-rose); margin-bottom: 4px;">
+                SENIOR ANALYST APPROVER SIGNATURE (REQUIRED FOR LIVE):
+              </label>
+              <input type="text" id="approver-id" class="mono" placeholder="e.g. soc_lead_analyst_01">
+            </div>
+
+            <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
+              <input type="checkbox" id="override-critical" style="width: auto;">
+              <label for="override-critical" style="font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
+                Allow Critical Target Override (Permit isolation of Domain Controllers / Gateways if checked).
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-run-pb" class="btn btn-primary" style="padding: 10px 20px;">
+            🛡 Execute Response Workflow
+          </button>
+        </form>
+
+        <!-- Execution Plan Output -->
+        <div id="plan-output-box" style="display: none; margin-top: 20px;">
+          <div style="border-top: 1px solid var(--border-subtle); padding-top: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-main);">
+                📋 Execution Outcome & Step Details
+              </div>
+              <span id="plan-mode-badge" class="badge badge-low">DRY RUN</span>
+            </div>
+
+            <div id="plan-steps-container" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
+
+            <!-- Rollback Procedure Card -->
+            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 14px;">
+              <div style="font-size: 0.85rem; font-weight: 700; color: var(--accent-emerald); margin-bottom: 6px;">
+                🔄 Automated Inverse Rollback & Recovery Plan
+              </div>
+              <div id="plan-rollback-container" class="mono" style="font-size: 0.78rem; color: var(--text-main); line-height: 1.6;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleApprovalField(isLive) {
+    document.getElementById('approval-box').style.display = isLive ? 'block' : 'none';
+  }
+
+  async function runPlaybookExecution() {
+    const btn = document.getElementById('btn-run-pb');
+    btn.disabled = true;
+    btn.textContent = '⏳ Processing Safety Guardrails...';
+
+    const isLive = document.querySelector('input[name="mode"]:checked').value === 'live';
+    const hosts = document.getElementById('target-hosts').value.split(',').map(s => s.trim()).filter(Boolean);
+    const users = document.getElementById('target-users').value.split(',').map(s => s.trim()).filter(Boolean);
+    const approver = document.getElementById('approver-id').value.trim();
+    const overrideCritical = document.getElementById('override-critical').checked;
+
+    const payload = {
+      filename: "{{ selected_playbook.filename if selected_playbook else '' }}",
+      hosts: hosts,
+      users: users,
+      dry_run: !isLive,
+      approved_by: isLive ? approver : null,
+      allow_critical_target_override: overrideCritical
+    };
+
+    try {
+      const resp = await fetch("{{ url_for('api_run_playbook') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      btn.disabled = false;
+      btn.textContent = '🛡 Execute Response Workflow';
+
+      if (resp.status === 400 && data.status === 'blocked') {
+        alert('BLOCKED BY SAFETY GUARDRAIL: ' + data.error);
+        return;
+      }
+      if (!resp.ok) {
+        alert(data.error || 'Execution failed');
+        return;
+      }
+
+      // Display plan
+      const plan = data.plan;
+      const box = document.getElementById('plan-output-box');
+      box.style.display = 'block';
+
+      const modeBadge = document.getElementById('plan-mode-badge');
+      if (plan.dry_run) {
+        modeBadge.textContent = 'SIMULATION (DRY-RUN)';
+        modeBadge.className = 'badge badge-low';
+      } else {
+        modeBadge.textContent = 'LIVE EXECUTED (' + plan.approved_by + ')';
+        modeBadge.className = 'badge badge-high';
+      }
+
+      const stepsCont = document.getElementById('plan-steps-container');
+      stepsCont.innerHTML = '';
+      (plan.step_results || []).forEach(s => {
+        const item = document.createElement('div');
+        item.style.padding = '10px 14px';
+        item.style.borderRadius = '6px';
+        item.style.border = '1px solid var(--border-subtle)';
+
+        if (s.status === 'blocked') {
+          item.style.background = 'rgba(239, 68, 68, 0.12)';
+          item.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+        } else {
+          item.style.background = 'var(--bg-elevated)';
+        }
+
+        item.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span class="mono" style="font-weight: 600; font-size: 0.8rem; color: var(--accent-cyan);">${s.action} -> ${s.target}</span>
+            <span class="badge badge-${s.status === 'blocked' ? 'critical' : (s.status === 'executed' ? 'high' : 'info')}">${s.status.toUpperCase()}</span>
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">${s.message}</div>
+        `;
+        stepsCont.appendChild(item);
+      });
+
+      const rbCont = document.getElementById('plan-rollback-container');
+      if (plan.recovery_plan && plan.recovery_plan.length > 0) {
+        rbCont.innerHTML = plan.recovery_plan.map((r, i) => `<div>${i + 1}. ${r}</div>`).join('');
+      } else {
+        rbCont.textContent = 'No recovery actions required.';
+      }
+
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '🛡 Execute Response Workflow';
+      alert('Error communicating with playbook API: ' + e.message);
+    }
+  }
+</script>
+{% endblock %}

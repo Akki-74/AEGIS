@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Operational Log — AEGIS{% endblock %}
+{% block page_title %}Operational Shift Log & Engineering Journal{% endblock %}
+
+{% block content %}
+<!-- Add Analyst Note Form -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div class="card-title">📝 Record Analyst Shift Handover / Engineering Note</div>
+  </div>
+
+  <form id="note-form" onsubmit="event.preventDefault(); submitNote();">
+    <div class="grid-2" style="margin-bottom: 12px;">
+      <div>
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">
+          Operator Identity:
+        </label>
+        <input type="text" id="operator-input" value="analyst@soc" class="mono">
+      </div>
+      <div>
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">
+          Operational Note / Shift Update:
+        </label>
+        <input type="text" id="note-input" placeholder="e.g., Validated LSASS bitmask rule against synthetic attack chain." required>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end;">
+      <button type="submit" id="btn-submit-note" class="btn btn-primary" style="font-size: 0.8rem; padding: 6px 16px;">
+        Append to Audit Trail
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Sessions Feed -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📜 Operational Event Stream (logs/aegis_session.jsonl)</div>
+    <span class="mono" style="font-size: 0.78rem; color: var(--text-dim);">{{ sessions|length }} Total Events</span>
+  </div>
+
+  {% if sessions %}
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      {% for s in sessions %}
+        <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px 16px; font-size: 0.82rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="mono" style="font-weight: 700; color: var(--accent-cyan);">{{ s.action }}</span>
+              <span class="badge badge-{% if s.status == 'SUCCESS' %}low{% elif s.status == 'NOTE' %}info{% else %}medium{% endif %}">
+                {{ s.status }}
+              </span>
+            </div>
+            <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">
+              {{ s.timestamp[:19] }} UTC
+            </span>
+          </div>
+
+          <div style="color: var(--text-muted); font-size: 0.78rem; display: flex; gap: 16px;">
+            <span>Operator: <strong style="color: var(--text-main);">{{ s.operator }}</strong></span>
+            {% if s.duration_s %}<span>Duration: <strong class="mono" style="color: var(--text-main);">{{ (s.duration_s * 1000)|round(1) }} ms</strong></span>{% endif %}
+          </div>
+
+          {% if s.details %}
+            <div style="margin-top: 8px; padding: 8px 12px; background: var(--bg-surface); border-radius: 4px; font-size: 0.75rem;">
+              {% if s.details.note %}
+                <div style="font-style: italic; color: var(--text-main);">"{{ s.details.note }}"</div>
+              {% else %}
+                <pre class="mono" style="margin: 0; color: var(--text-dim); overflow-x: auto;">{{ s.details }}</pre>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div style="color: var(--text-muted); text-align: center; padding: 30px;">
+      No session events found in audit log.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function submitNote() {
+    const btn = document.getElementById('btn-submit-note');
+    const operator = document.getElementById('operator-input').value.trim();
+    const note = document.getElementById('note-input').value.trim();
+    if (!note) return;
+
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    try {
+      const resp = await fetch("{{ url_for('api_add_session_note') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operator: operator, note: note })
+      });
+      if (resp.ok) {
+        window.location.reload();
+      } else {
+        alert('Failed to save session note');
+        btn.disabled = false;
+        btn.textContent = 'Append to Audit Trail';
+      }
+    } catch (e) {
+      alert('Error saving note: ' + e.message);
+      btn.disabled = false;
+      btn.textContent = 'Append to Audit Trail';
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Metrics & ATT&CK — AEGIS{% endblock %}
+{% block page_title %}Empirical Evaluation & MITRE ATT&CK Matrix{% endblock %}
+
+{% block content %}
+<!-- Empirical Benchmarks Card -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div class="card-title">📊 Multi-Dataset Noise Reduction & Compression Benchmarks</div>
+    <span class="badge badge-low">EMPIRICAL MEASUREMENTS</span>
+  </div>
+
+  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+    <thead>
+      <tr style="border-bottom: 1px solid var(--border-strong); text-align: left; color: var(--text-muted);">
+        <th style="padding: 10px 14px;">Evaluation Dataset</th>
+        <th style="padding: 10px 14px;">Raw Alerts</th>
+        <th style="padding: 10px 14px;">Synthesized Incidents</th>
+        <th style="padding: 10px 14px;">Noise Reduction</th>
+        <th style="padding: 10px 14px;">Compression Ratio</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--border-subtle);">
+        <td style="padding: 12px 14px; font-weight: 600;">Full Attack Campaign (Fixture)</td>
+        <td class="mono" style="padding: 12px 14px;">20</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">1 Incident</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">95.0%</td>
+        <td class="mono" style="padding: 12px 14px; font-weight: 700;">20.0 : 1</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--border-subtle);">
+        <td style="padding: 12px 14px; font-weight: 600;">Public OTRF Security Dataset (Sample)</td>
+        <td class="mono" style="padding: 12px 14px;">5</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">2 Incidents</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">60.0%</td>
+        <td class="mono" style="padding: 12px 14px; font-weight: 700;">2.5 : 1</td>
+      </tr>
+      <tr>
+        <td style="padding: 12px 14px; font-weight: 600;">Mixed Attack + Benign Administrative Baseline</td>
+        <td class="mono" style="padding: 12px 14px;">22</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">2 Incidents</td>
+        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">90.9%</td>
+        <td class="mono" style="padding: 12px 14px; font-weight: 700;">11.0 : 1</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Sensitivity Analysis Table -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-header">
+    <div class="card-title">⏱ Sliding Window Sensitivity Analysis (T_gap = 10 min)</div>
+    <span class="badge badge-info">MIXED DATASET</span>
+  </div>
+
+  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+    <thead>
+      <tr style="border-bottom: 1px solid var(--border-strong); text-align: left; color: var(--text-muted);">
+        <th style="padding: 10px 14px;">Window Duration (W)</th>
+        <th style="padding: 10px 14px;">Raw Alerts</th>
+        <th style="padding: 10px 14px;">Synthesized Incidents</th>
+        <th style="padding: 10px 14px;">Noise Reduction</th>
+        <th style="padding: 10px 14px;">Cross-Cluster Pollution</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--border-subtle);">
+        <td class="mono" style="padding: 10px 14px;">15 minutes</td>
+        <td class="mono" style="padding: 10px 14px;">22</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--border-subtle); background: rgba(56, 189, 248, 0.05);">
+        <td class="mono" style="padding: 10px 14px; font-weight: 700; color: var(--accent-cyan);">30 minutes (Default)</td>
+        <td class="mono" style="padding: 10px 14px;">22</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan); font-weight: 700;">2</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald); font-weight: 700;">90.9%</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald); font-weight: 700;">0% (Clean Separation)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--border-subtle);">
+        <td class="mono" style="padding: 10px 14px;">60 minutes</td>
+        <td class="mono" style="padding: 10px 14px;">22</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
+      </tr>
+      <tr>
+        <td class="mono" style="padding: 10px 14px;">120 minutes</td>
+        <td class="mono" style="padding: 10px 14px;">22</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
+        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ATT&CK Technique Coverage Grid -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🎯 MITRE ATT&CK Matrix Technique Coverage ({{ technique_map|length }} Techniques)</div>
+    <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">13 Rules Validated</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+    {% for tech, rule_titles in technique_map.items() %}
+      <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span class="mono" style="font-weight: 700; color: var(--accent-cyan); font-size: 0.85rem;">{{ tech }}</span>
+          <span class="badge badge-low">{{ rule_titles|length }} Rule(s)</span>
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">
+          {% for title in rule_titles %}
+            <div>• {{ title }}</div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

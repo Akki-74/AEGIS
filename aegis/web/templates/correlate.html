@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Correlation Studio — AEGIS{% endblock %}
+{% block page_title %}Interactive Correlation Studio{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="margin-bottom: 20px;">
+  <!-- Parameter & Dataset Controls -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">⚙️ Correlation Engine Parameters</div>
+    </div>
+
+    <form id="correlate-form" onsubmit="event.preventDefault(); runLiveCorrelation();">
+      <div style="margin-bottom: 16px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">
+          Select Attack Telemetry Dataset:
+        </label>
+        <select id="dataset-select" onchange="toggleCustomInput(this.value)">
+          <option value="full_attack_chain" selected>Multi-Stage Attack Chain (20 Alerts, LSASS/Kerberoast/Lateral)</option>
+          <option value="otrf_sample">Public OTRF Security Dataset (5 Alerts)</option>
+          <option value="admin_powershell">Benign Administrative PowerShell Baseline (2 Alerts)</option>
+          <option value="mixed">Mixed Dataset (Attack Chain + Benign Admin Noise, 22 Alerts)</option>
+          <option value="custom">Upload / Paste Custom Alert JSON...</option>
+        </select>
+      </div>
+
+      <div id="custom-json-box" style="display: none; margin-bottom: 16px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">
+          Paste Alert JSON Array:
+        </label>
+        <textarea id="custom-json-input" rows="6" class="mono" style="font-size: 0.78rem;" placeholder='[{"rule_id": "...", "hostname": "WS01", "timestamp": "2026-10-29T12:00:00Z"}]'></textarea>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+        <div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">Sliding Window (W):</label>
+            <span id="window-val" class="mono" style="font-size: 0.8rem; color: var(--accent-cyan); font-weight: 600;">30 min</span>
+          </div>
+          <input type="range" id="window-range" min="5" max="120" step="5" value="30" oninput="document.getElementById('window-val').textContent = this.value + ' min'">
+          <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Maximum temporal delta to link shared entities.</div>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">Silence Gap Timeout (T_gap):</label>
+            <span id="gap-val" class="mono" style="font-size: 0.8rem; color: var(--accent-cyan); font-weight: 600;">10 min</span>
+          </div>
+          <input type="range" id="gap-range" min="2" max="60" step="2" value="10" oninput="document.getElementById('gap-val').textContent = this.value + ' min'">
+          <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Cluster split boundary on dormancy.</div>
+        </div>
+      </div>
+
+      <button type="submit" id="btn-run-correlate" class="btn btn-primary" style="width: 100%; padding: 10px;">
+        ▶ Execute Correlation Engine Live
+      </button>
+    </form>
+  </div>
+
+  <!-- Real-time Metrics & Output Summary -->
+  <div class="card" id="metrics-card">
+    <div class="card-header">
+      <div class="card-title">📊 Correlation Execution Metrics</div>
+      <span id="exec-status" class="badge badge-info">IDLE</span>
+    </div>
+
+    <div id="metrics-content">
+      <div style="color: var(--text-dim); text-align: center; padding: 40px 10px;">
+        Select parameters on the left and click <strong>Execute Correlation Engine</strong> to evaluate live compression, clustering, and noise reduction.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Output Incidents Grid -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">⚡ Synthesized Incident Attack Chains</div>
+    <span id="incident-counter" style="font-size: 0.8rem; color: var(--text-muted);">0 Incidents</span>
+  </div>
+
+  <div id="incidents-container">
+    <div style="color: var(--text-dim); text-align: center; padding: 30px;">
+      Awaiting correlation run...
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleCustomInput(val) {
+    document.getElementById('custom-json-box').style.display = (val === 'custom') ? 'block' : 'none';
+  }
+
+  async function runLiveCorrelation() {
+    const btn = document.getElementById('btn-run-correlate');
+    const statusBadge = document.getElementById('exec-status');
+    btn.disabled = true;
+    btn.textContent = '⏳ Correlating In-Memory...';
+    statusBadge.textContent = 'PROCESSING';
+    statusBadge.className = 'badge badge-medium';
+
+    const dataset = document.getElementById('dataset-select').value;
+    const windowMin = parseInt(document.getElementById('window-range').value);
+    const gapMin = parseInt(document.getElementById('gap-range').value);
+
+    let payload = {
+      window_minutes: windowMin,
+      gap_minutes: gapMin,
+      dataset_preset: dataset !== 'custom' ? dataset : null
+    };
+
+    if (dataset === 'custom') {
+      try {
+        payload.alerts = JSON.parse(document.getElementById('custom-json-input').value);
+      } catch (e) {
+        alert('Invalid JSON in custom alerts input: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = '▶ Execute Correlation Engine Live';
+        statusBadge.textContent = 'ERROR';
+        statusBadge.className = 'badge badge-critical';
+        return;
+      }
+    }
+
+    try {
+      const resp = await fetch("{{ url_for('api_correlate') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+
+      btn.disabled = false;
+      btn.textContent = '▶ Execute Correlation Engine Live';
+
+      if (!resp.ok) {
+        alert(data.error || 'Correlation failed');
+        statusBadge.textContent = 'ERROR';
+        statusBadge.className = 'badge badge-critical';
+        return;
+      }
+
+      statusBadge.textContent = 'COMPLETED (' + (data.duration_s * 1000).toFixed(1) + ' ms)';
+      statusBadge.className = 'badge badge-low';
+
+      // Render metrics
+      document.getElementById('metrics-content').innerHTML = `
+        <div class="grid-4" style="margin-bottom: 0;">
+          <div style="background: var(--bg-elevated); padding: 12px; border-radius: 6px;">
+            <div style="font-size: 0.72rem; color: var(--text-muted);">RAW ALERTS</div>
+            <div class="mono" style="font-size: 1.4rem; font-weight: 700;">${data.raw_alert_count}</div>
+          </div>
+          <div style="background: var(--bg-elevated); padding: 12px; border-radius: 6px;">
+            <div style="font-size: 0.72rem; color: var(--text-muted);">SYNTHESIZED INCIDENTS</div>
+            <div class="mono" style="font-size: 1.4rem; font-weight: 700; color: var(--accent-cyan);">${data.incident_count}</div>
+          </div>
+          <div style="background: var(--bg-elevated); padding: 12px; border-radius: 6px;">
+            <div style="font-size: 0.72rem; color: var(--text-muted);">NOISE REDUCTION</div>
+            <div class="mono" style="font-size: 1.4rem; font-weight: 700; color: var(--accent-emerald);">${data.noise_reduction_pct}%</div>
+          </div>
+          <div style="background: var(--bg-elevated); padding: 12px; border-radius: 6px;">
+            <div style="font-size: 0.72rem; color: var(--text-muted);">COMPRESSION RATIO</div>
+            <div class="mono" style="font-size: 1.4rem; font-weight: 700; color: var(--accent-purple);">${data.compression_ratio}</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('incident-counter').textContent = data.incident_count + ' Incident(s) Produced';
+
+      // Render Incidents List
+      const cont = document.getElementById('incidents-container');
+      if (data.incidents.length === 0) {
+        cont.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 20px;">No incidents formed from the provided input (alerts may be disjoint or below threshold).</div>';
+        return;
+      }
+
+      cont.innerHTML = '';
+      data.incidents.forEach((inc, idx) => {
+        const item = document.createElement('div');
+        item.style.background = 'var(--bg-elevated)';
+        item.style.border = '1px solid var(--border-subtle)';
+        item.style.borderRadius = '8px';
+        item.style.padding = '16px';
+        item.style.marginBottom = '12px';
+
+        item.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="mono" style="font-size: 0.85rem; font-weight: 700; color: var(--accent-cyan);">INCIDENT #${idx + 1}</span>
+              <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">${inc.incident_id}</span>
+            </div>
+            <span class="badge badge-${inc.severity}">${inc.severity.toUpperCase()} (${(inc.score * 100).toFixed(1)}/100)</span>
+          </div>
+
+          <div style="display: flex; gap: 16px; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+            <span><strong>${inc.alert_count || (inc.alerts ? inc.alerts.length : 0)}</strong> Alerts</span>
+            <span><strong>${inc.hosts.length}</strong> Hosts: ${inc.hosts.join(', ') || 'None'}</span>
+            <span><strong>${inc.users.length}</strong> Users: ${inc.users.join(', ') || 'None'}</span>
+            <span><strong>${inc.techniques.length}</strong> Techniques</span>
+          </div>
+
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+            ${inc.techniques.map(t => `<span class="mono" style="font-size: 0.7rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">${t}</span>`).join('')}
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <a href="{{ url_for('incidents_page') }}?id=${inc.incident_id}" class="btn btn-primary" style="font-size: 0.75rem; padding: 5px 12px;">
+              Open in Graph Studio →
+            </a>
+          </div>
+        `;
+        cont.appendChild(item);
+      });
+
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '▶ Execute Correlation Engine Live';
+      statusBadge.textContent = 'NETWORK ERROR';
+      statusBadge.className = 'badge badge-critical';
+      alert('Error contacting correlation engine API: ' + err.message);
+    }
+  }
+</script>
+{% endblock %}

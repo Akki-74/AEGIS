@@ -16,8 +16,8 @@
   <a href="https://github.com/Akki-74/AEGIS/actions/workflows/ci.yml"><img src="https://github.com/Akki-74/AEGIS/actions/workflows/ci.yml/badge.svg" alt="CI Status"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"></a>
   <a href="https://mitre-attack.github.io/attack-navigator/"><img src="https://img.shields.io/badge/ATT%26CK%20Navigator-v4.5-orange?style=for-the-badge&logo=mitre&logoColor=white" alt="MITRE ATT&CK Navigator"></a>
-  <a href="#-testing--continuous-integration"><img src="https://img.shields.io/badge/Tests-48%20Passed%20(52%20Subtests)-brightgreen?style=for-the-badge" alt="48 Tests Passed"></a>
-  <a href="#-testing--continuous-integration"><img src="https://img.shields.io/badge/Coverage-60.2%25-brightgreen?style=for-the-badge" alt="Coverage 60.2%"></a>
+  <a href="#-testing--continuous-integration"><img src="https://img.shields.io/badge/Tests-63%20Passed%20(52%20Subtests)-brightgreen?style=for-the-badge" alt="63 Tests Passed"></a>
+  <a href="#-testing--continuous-integration"><img src="https://img.shields.io/badge/Coverage-65.8%25-brightgreen?style=for-the-badge" alt="Coverage 65.8%"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License: MIT"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/Code%20Style-Ruff-black?style=for-the-badge" alt="Ruff"></a>
   <a href="#-empirical-evaluation--benchmarks"><img src="https://img.shields.io/badge/Noise%20Reduction-90.9%25%20(Empirical%20Mixed)-success?style=for-the-badge" alt="Noise Reduction 90.9% Empirical"></a>
@@ -46,6 +46,7 @@
   - [Window-Size Sensitivity Analysis](#window-size-sensitivity-analysis)
   - [Controlled Time-to-Triage (TTT) Study](#time-to-triage-ttt-study-simulated-cognitive-model-n6-scenarios)
 - [⚡ Quickstart & 1-Command Live Demo](#-quickstart--1-command-live-demo)
+- [🖥️ Cyber-Ops Interactive Web Console](#️-cyber-ops-interactive-web-console)
 - [💻 Production CLI Command Reference](#-production-cli-command-reference)
 - [📁 Repository Directory Structure](#-repository-directory-structure)
 - [🧪 Testing & Continuous Integration](#-testing--continuous-integration)
@@ -325,11 +326,72 @@ xdg-open reports/demo_attack_graph.html
 open reports/demo_attack_graph.html
 ```
 
+### 3. Launch the Interactive Cyber-Ops Web Console
+
+Start the AEGIS local web interface to visually browse, correlate, test, and act on all security telemetry:
+
+```bash
+# Launch on default port 5000 (auto-opens browser)
+python -m aegis.cli web
+
+# Custom port without auto-opening browser
+python -m aegis.cli web --port 8080 --no-browser
+```
+
+Navigate to [http://127.0.0.1:5000](http://127.0.0.1:5000) to access the Cyber-Ops command center.
+
+---
+
+## 🖥️ Cyber-Ops Interactive Web Console
+
+AEGIS provides a full-featured, dark-themed SOC analyst console (`aegis web`) bridging the gap between raw data files and visual investigation:
+
+1. **Executive Overview Dashboard (`/dashboard`)**:
+   - High-level KPIs: Active Incidents, Synthesized Attack Stages, Empirical Noise Reduction %, and Ingested Alert Volume.
+   - Severity distribution donut breakdown, MITRE ATT&CK tactic progression, recent operational session logs, and fast launchpad links.
+
+2. **Incident Synthesis & Attack Graph Studio (`/incidents`)**:
+   - Interactive Cytoscape.js attack graph with physics controls (`Dagre`, `CoSE`, `Breadthfirst`, `Circle`).
+   - Dual-tab Forensics Inspector Drawer distinguishing **Direct Causal Evidence** (process lineage, confidence = 0.95) from **Inferred Associations** (session continuity, lateral movement, contextual user activity).
+   - Chronological attack scrubber to step through intrusion stages sequentially.
+
+3. **Interactive Correlation Studio (`/correlate`)**:
+   - Run in-memory correlation directly from the browser across telemetry datasets (`full_attack_chain.json`, `mixed_attack_benign.json`, `otrf_attack_sample.json`, `benign_baseline.json`).
+   - Dynamic sliding-window ($W_{\text{window}}$) and inactivity gap ($T_{\text{gap}}$) sliders with live noise reduction metrics calculation.
+
+4. **Sigma Rule Engineering & Test Studio (`/rules`)**:
+   - Filter and inspect all 13 behavioral Sigma detection rules with syntax-highlighted YAML view.
+   - Live query compilation to Elasticsearch / OpenSearch Query DSL.
+   - Run in-browser fixture unit tests against positive (True-Positive) and negative (False-Positive) telemetry fixtures with instant pass/fail verdict badges.
+
+5. **Incident Response & Playbook Runner (`/playbooks`)**:
+   - Formulate targeted containment actions (endpoint isolation, process termination, account suspension, ticket purging).
+   - **Safety-First Controls**: Safe simulation dry-run toggle (`dry_run=True`), senior analyst approver signature verification (`approved_by`), and automated Domain Controller / SYSTEM guardrail protection.
+   - Auto-generated inverse rollback & recovery playbooks.
+
+6. **Operational Shift Log & Analyst Journal (`/sessions`)**:
+   - Live stream of `logs/aegis_session.jsonl` audit records with search and severity filters.
+   - Inline analyst shift note submission form appending directly to persistent session logs.
+
+7. **Metrics & MITRE ATT&CK Matrix (`/metrics`)**:
+   - Multi-dataset empirical evaluation comparison tables.
+   - Sliding-window sensitivity analysis breakdown.
+   - Interactive MITRE ATT&CK Enterprise matrix mapping techniques to resilient detection rules.
+
 ---
 
 ## 💻 Production CLI Command Reference
 
 AEGIS includes a production-grade Click CLI accessible via `python -m aegis.cli` or `aegis`:
+
+### Web Console
+```bash
+# Start local cyber-ops web console on port 5000
+python -m aegis.cli web --host 127.0.0.1 --port 5000
+
+# Run in debug mode without automatically opening browser
+python -m aegis.cli web --port 8080 --debug --no-browser
+```
 
 ### Rule Validation & Compilation
 ```bash
@@ -417,6 +479,9 @@ AEGIS/
 │   │   ├── credential_theft.yml     # LSASS & Kerberos ticket containment playbook
 │   │   ├── lateral_movement.yml     # Host isolation & network containment playbook
 │   │   └── malware_execution.yml    # Process termination & memory capture playbook
+│   ├── web/                         # Interactive Cyber-Ops Web Console & REST API
+│   │   ├── app.py                   # Flask app factory, page routes, and API endpoints
+│   │   └── templates/               # Responsive dark-theme Jinja2 dashboard templates
 │   └── eval/                        # Coverage matrix, noise reduction, FP & TTT analyzers
 ├── tests/                           # Complete test suite & telemetry fixtures
 │   ├── fixtures/                    # Telemetry fixtures
@@ -437,7 +502,8 @@ AEGIS/
 │   ├── test_resilience.py           # Evasion variant resilience tests
 │   ├── test_compile.py              # Single and batch Sigma-to-Lucene compilation tests
 │   ├── test_playbooks.py            # Playbook schema and mapping integrity tests
-│   └── test_playbook_safety.py      # Playbook runner dry-run, approval & rollback tests
+│   ├── test_playbook_safety.py      # Playbook runner dry-run, approval & rollback tests
+│   └── test_web.py                  # Web console routes, REST API & playbook runner tests
 ├── docs/                            # Comprehensive documentation & research writeups
 │   ├── methodology.md               # Formal research question, architecture, limits
 │   ├── interview_checklist.md       # Technical interview defense cheat sheet
@@ -459,7 +525,7 @@ AEGIS/
 
 ## 🧪 Testing & Continuous Integration
 
-AEGIS includes a zero-dependency test runner (`run_tests.py`) and full `pytest` integration covering 14 test modules:
+AEGIS includes a zero-dependency test runner (`run_tests.py`) and full `pytest` integration covering 15 test modules:
 
 ```bash
 # Run complete test suite with coverage report
@@ -468,25 +534,26 @@ python -m pytest --cov=aegis
 
 ```text
 ============================= test session starts ==============================
-collected 48 items
+collected 63 items
 
-tests/test_clustering_stress.py ....                                     [  8%]
-tests/test_compile.py ..                                                 [ 12%]
-tests/test_correlation_engine.py ..                                      [ 16%]
-tests/test_entity_resolution.py ......                                   [ 29%]
-tests/test_graph.py ...                                                  [ 35%]
-tests/test_linker.py ...                                                 [ 41%]
-tests/test_playbook_safety.py .....                                      [ 52%]
-tests/test_playbooks.py ..                                               [ 56%]
-tests/test_public_dataset.py .                                           [ 58%]
-tests/test_resilience.py ....                                            [ 66%]
-tests/test_rule_fixtures.py ...                                          [ 72%]
-tests/test_rules.py ......                                               [ 85%]
-tests/test_scoring.py ....                                               [ 93%]
+tests/test_clustering_stress.py ....                                     [  6%]
+tests/test_compile.py ..                                                 [  9%]
+tests/test_correlation_engine.py ..                                      [ 12%]
+tests/test_entity_resolution.py ......                                   [ 22%]
+tests/test_graph.py ...                                                  [ 26%]
+tests/test_linker.py ...                                                 [ 31%]
+tests/test_playbook_safety.py .....                                      [ 39%]
+tests/test_playbooks.py ..                                               [ 42%]
+tests/test_public_dataset.py .                                           [ 44%]
+tests/test_resilience.py ....                                            [ 50%]
+tests/test_rule_fixtures.py ...                                          [ 55%]
+tests/test_rules.py ......                                               [ 65%]
+tests/test_scoring.py ....                                               [ 71%]
+tests/test_web.py ...............                                        [ 95%]
 tests/test_windowing.py ...                                              [100%]
 
-================== 48 passed, 52 subtests passed in 0.77s ===================
-Required test coverage of 40.0% reached. Total coverage: 60.20%
+================== 63 passed, 52 subtests passed in 1.49s ===================
+Required test coverage of 40.0% reached. Total coverage: 65.83%
 ```
 
 ### Test Suite Breakdown
@@ -501,6 +568,7 @@ Required test coverage of 40.0% reached. Total coverage: 60.20%
 - **Adversary Resilience**: Validates evasion resistance against mask alterations, renamed LOLBins, and obfuscated cradles (`test_resilience.py`).
 - **Playbook Schema & Safety Harness**: Tests YAML schema parsing, mapping resolution, dry-run defaults, senior approvals, DC protection, and automated rollback generation (`test_playbooks.py`, `test_playbook_safety.py`).
 - **Rule Compilation**: Tests single-rule and batch AST compilation to Lucene / Elasticsearch queries (`test_compile.py`).
+- **Cyber-Ops Web Console & REST APIs**: Tests all page endpoints, live Cytoscape graph serialization, dynamic in-browser correlation, Sigma query compilation, positive/negative fixture evaluation, safe playbook runner with dry-run/approval/guardrails, and shift note submission (`test_web.py`).
 
 ---
 

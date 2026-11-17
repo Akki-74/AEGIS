@@ -645,5 +645,57 @@ def session_history_cmd(limit: int) -> None:
             console.print(f"    [dim]{summary}[/dim]")
 
 
+# =============================================================================
+# Command: web
+# =============================================================================
+@main.command("web")
+@click.option(
+    "--host", "-H",
+    default="127.0.0.1",
+    show_default=True,
+    help="Host interface to bind to.",
+)
+@click.option(
+    "--port", "-p",
+    default=5000,
+    type=int,
+    show_default=True,
+    help="Port to listen on.",
+)
+@click.option(
+    "--debug",
+    is_flag=True,
+    default=False,
+    help="Enable Flask debug mode.",
+)
+@click.option(
+    "--no-browser",
+    is_flag=True,
+    default=False,
+    help="Do not open browser automatically.",
+)
+@click.pass_context
+def web_cmd(ctx: click.Context, host: str, port: int, debug: bool, no_browser: bool) -> None:
+    """Launch the interactive AEGIS Cyber-Ops Web Console."""
+    import webbrowser
+    from aegis.web.app import create_app
+
+    config = _load_config(ctx)
+    app = create_app(config=config)
+
+    url = f"http://{host}:{port}"
+    console.print(f"\n[bold green]🛡  AEGIS Cyber-Ops Web Console[/bold green]")
+    console.print(f"   [cyan]Interface URL:[/cyan] [bold underline]{url}[/bold underline]")
+    console.print(f"   [dim]Press CTRL+C to terminate web server[/dim]\n")
+
+    if not no_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+
+    app.run(host=host, port=port, debug=debug)
+
+
 if __name__ == "__main__":
     main()

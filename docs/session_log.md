@@ -26,6 +26,7 @@ This log maintains a chronological record of all architecture decisions, enginee
 - [Session 19: Production Hardening: Causal Evidence, Temporal Stress Testing, Benchmark Transparency & Containment Safety](#session-19-production-hardening-causal-evidence-temporal-stress-testing-benchmark-transparency--containment-safety)
 - [Session 20: Comprehensive Technical Documentation & README Modernization](#session-20-comprehensive-technical-documentation--readme-modernization)
 - [Session 21: Documentation Integrity, Parameter Alignment, Empirical Expansion & Scope Calibration](#session-21-documentation-integrity-parameter-alignment-empirical-expansion--scope-calibration)
+- [Session 22: Cyber-Ops Interactive Web Console & REST API Architecture](#session-22-cyber-ops-interactive-web-console--rest-api-architecture)
 
 ---
 
@@ -632,6 +633,50 @@ This log maintains a chronological record of all architecture decisions, enginee
 - **Artifacts Modified / Created:**
   - `README.md` (Updated and expanded)
   - `aegis/cli.py` (Added --window-minutes and --gap-minutes CLI options)
+  - `docs/session_log.md` (Updated)
+
+---
+
+### Session 22: Cyber-Ops Interactive Web Console & REST API Architecture
+- **Date / Time:** 2026-11-17 06:55:00 UTC
+- **Operator:** Principal Security Architect & Full-Stack Detection Lead
+- **Status:** COMPLETED
+- **Objectives:**
+  - Build a comprehensive, modern interactive web interface and REST API for the AEGIS platform to visualize and interact with all detection engineering, incident synthesis, and playbook containment data.
+  - Deliver real-time capabilities across 7 core modules:
+    1. Executive Overview Dashboard (KPIs, active incident breakdown, ATT&CK tactic distribution, recent shift notes).
+    2. Incident Synthesis & Attack Graph Studio (Cytoscape.js canvas with layouts, node/edge inspector drawer displaying direct causal vs associative evidence, timeline scrubber, and blast radius).
+    3. Interactive Correlation Studio (dynamic dataset selector, sliding window/gap sliders, live in-memory execution, and real-time noise reduction calculation).
+    4. Sigma Detection Engineering Studio (browse rules, inspect YAML, compile live into Elasticsearch / Lucene queries, run in-browser unit tests against positive/negative fixtures).
+    5. Incident Response & Playbook Runner (dry-run simulation, live approver validation, DC/SYSTEM guardrails, and automated inverse rollback generation).
+    6. Operational Shift Log & Analyst Journal (chronological event stream from `aegis_session.jsonl` with an interactive note submission form).
+    7. Metrics & MITRE ATT&CK Matrix (multi-dataset benchmarks, sliding window sensitivity analysis, and technique coverage mapping).
+  - Integrate web server into Click CLI (`aegis web`).
+  - Add comprehensive unit tests in `tests/test_web.py` and enforce lint/type-checking cleanliness.
+- **Actions Taken:**
+  - Created `aegis/web/` package:
+    - `aegis/web/__init__.py`: Package export exposing `create_app`.
+    - `aegis/web/app.py`: Flask application factory with data loaders, template routes, and JSON API endpoints (`/api/correlate`, `/api/incident/<id>/graph`, `/api/rules/<id>/compile`, `/api/rules/<id>/test`, `/api/playbooks/run`, `/api/sessions/note`).
+    - `aegis/web/templates/`: Created 7 Jinja2 templates (`base.html`, `dashboard.html`, `incidents.html`, `correlate.html`, `rules.html`, `playbooks.html`, `sessions.html`, `metrics.html`) using a responsive cybersecurity dark theme.
+  - Added CLI command in `aegis/cli.py`:
+    - `@main.command("web")` with `--host`, `--port`, `--debug`, and `--no-browser` flags.
+  - Added test suite `tests/test_web.py` covering all page routes and REST APIs.
+  - Configured `pyproject.toml` with `flask>=3.0.0` and mypy overrides for `flask.*` and `werkzeug.*`.
+  - Logged operational event via `aegis.cli session log`.
+- **Evaluation / Test Results:**
+  - `python -m ruff check aegis/ tests/`: All checks passed.
+  - `python -m mypy aegis/ tests/`: Success: no issues found in 43 source files.
+  - `python -m pytest`: 63 passed, 52 subtests passed in 1.65s across 15 test modules.
+  - Code coverage increased from 60.20% to **65.83%** (`--cov=aegis`).
+  - `python -m aegis.cli rules validate --rules-dir rules/`: 13/13 rules validated with 100% pass rate.
+- **Artifacts Modified / Created:**
+  - `aegis/web/__init__.py` (Created)
+  - `aegis/web/app.py` (Created)
+  - `aegis/web/templates/*.html` (Created 7 templates)
+  - `tests/test_web.py` (Created)
+  - `aegis/cli.py` (Added `web` command)
+  - `pyproject.toml` (Added flask dependency and mypy overrides)
+  - `README.md` (Documented Cyber-Ops Web Console, badges, CLI command reference & architecture)
   - `docs/session_log.md` (Updated)
 
 ---
