@@ -190,24 +190,24 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 10px;">
               <span class="mono" style="font-size: 0.85rem; font-weight: 700; color: var(--accent-cyan);">INCIDENT #${idx + 1}</span>
-              <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">${inc.incident_id}</span>
+              <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">${escapeText(inc.incident_id)}</span>
             </div>
-            <span class="badge badge-${inc.severity}">${inc.severity.toUpperCase()} (${(inc.score * 100).toFixed(1)}/100)</span>
+            <span class="badge badge-${escapeText(inc.severity)}">${escapeText(inc.severity.toUpperCase())} (${(inc.score * 100).toFixed(1)}/100)</span>
           </div>
 
           <div style="display: flex; gap: 16px; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
             <span><strong>${inc.alert_count || (inc.alerts ? inc.alerts.length : 0)}</strong> Alerts</span>
-            <span><strong>${inc.hosts.length}</strong> Hosts: ${inc.hosts.join(', ') || 'None'}</span>
-            <span><strong>${inc.users.length}</strong> Users: ${inc.users.join(', ') || 'None'}</span>
+            <span><strong>${inc.hosts.length}</strong> Hosts: ${escapeText(inc.hosts.join(', ') || 'None')}</span>
+            <span><strong>${inc.users.length}</strong> Users: ${escapeText(inc.users.join(', ') || 'None')}</span>
             <span><strong>${inc.techniques.length}</strong> Techniques</span>
           </div>
 
           <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
-            ${inc.techniques.map(t => `<span class="mono" style="font-size: 0.7rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">${t}</span>`).join('')}
+            ${inc.techniques.map(t => `<span class="mono" style="font-size: 0.7rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">${escapeText(t)}</span>`).join('')}
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 10px;">
-            <a href="{{ url_for('incidents_page') }}?id=${inc.incident_id}" class="btn btn-primary" style="font-size: 0.75rem; padding: 5px 12px;">
+            <a href="{{ url_for('incidents_page') }}?id=${escapeText(inc.incident_id)}" class="btn btn-primary" style="font-size: 0.75rem; padding: 5px 12px;">
               Open in Graph Studio →
             </a>
           </div>

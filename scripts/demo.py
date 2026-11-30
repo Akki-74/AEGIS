@@ -4,7 +4,7 @@ scripts.demo — End-to-end demonstration of the AEGIS correlation engine.
 Demonstrates:
 1. The Raw Alert Flood (20 un-correlated atomic detection alerts across 3 hosts).
 2. Automated Entity Resolution & Semantic Linking (Process Lineage, Logon Session, Lateral Movement).
-3. Temporal Sliding-Window Clustering (80% noise reduction).
+3. Temporal Sliding-Window Clustering and measured alert compression.
 4. Multi-Factor Risk Scoring & Blast-Radius Assessment.
 5. Interactive Cytoscape.js Attack Graph Generation.
 """
@@ -93,7 +93,7 @@ def run_demo() -> None:
     console.print(f"  Raw Alerts:               [bold red]{len(alerts)}[/bold red]")
     console.print(f"  Correlated Incidents:     [bold green]{len(incidents)}[/bold green]")
     console.print(f"  Alert Compression:        [bold green]{len(alerts) / len(incidents):.1f}:1[/bold green]")
-    console.print(f"  Noise Reduction Ratio:    [bold green]{reduction:.1f}%[/bold green]\n")
+    console.print(f"  Queue Size Reduction:     [bold green]{reduction:.1f}%[/bold green]\n")
 
     # Step 4: Incident summary table
     inc_table = Table(title="Correlated Attack Incidents", show_header=True, header_style="bold green")

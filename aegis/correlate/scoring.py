@@ -159,33 +159,16 @@ class IncidentScorer:
         float
             Composite score in ``[0.0, 1.0]``.
         """
-        if asset_tags is None:
-            asset_tags = {}
+        return max(0.0, min(1.0, sum(self.contributions(incident, asset_tags).values())))
 
-        s_kc = self._score_kill_chain(incident)
-        s_td = self._score_technique_diversity(incident)
-        s_pe = self._score_priv_esc(incident)
-        s_ac = self._score_asset_criticality(incident, asset_tags)
-
-        composite = (
-            self.w_kc * s_kc
-            + self.w_td * s_td
-            + self.w_pe * s_pe
-            + self.w_ac * s_ac
-        )
-        composite = max(0.0, min(1.0, composite))
-
-        logger.debug(
-            "Incident %s scored %.4f "
-            "(kc=%.2f td=%.2f pe=%.2f ac=%.2f)",
-            incident.incident_id[:8],
-            composite,
-            s_kc,
-            s_td,
-            s_pe,
-            s_ac,
-        )
-        return composite
+    def contributions(self, incident: Incident, asset_tags: dict[str, list[str]] | None = None) -> dict[str, float]:
+        """Return each signal's weighted contribution on the composite score scale."""
+        return {
+            "kill_chain": self.w_kc * self._score_kill_chain(incident),
+            "technique_diversity": self.w_td * self._score_technique_diversity(incident),
+            "privilege_escalation": self.w_pe * self._score_priv_esc(incident),
+            "asset_criticality": self.w_ac * self._score_asset_criticality(incident, asset_tags or {}),
+        }
 
     def classify_severity(self, score: float) -> str:
         """Map a numeric score to a severity label.

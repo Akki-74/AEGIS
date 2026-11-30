@@ -1,0 +1,64 @@
+# Replay and search imports
+
+AEGIS uses the same normalizer for files, the workbench API and search imports. A replay names its source and environment. Reuse those names across retries and choose a distinct environment for each organization or lab.
+
+## File contract
+
+JSON files accept a record array or the versioned envelope below. A JSONL or NDJSON file contains one record per nonempty line. Invalid JSON names its line and stops file loading. A valid batch can contain independently rejected records. Each rejection reports its one-based position and reason.
+
+```json
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "source_record_id": "sensor-3/event-182",
+      "timestamp": "2026-10-28T15:04:17Z",
+      "hostname": "LAB-WS01",
+      "asset_id": "lab-asset-01",
+      "boot_id": "boot-24",
+      "username": "LAB\\analyst",
+      "rule_id": "endpoint-process-review",
+      "rule_version": "2",
+      "rule_name": "Process selected for review",
+      "severity": "medium",
+      "process_guid": "proc-15",
+      "parent_process_guid": "proc-12",
+      "raw_event": {"EventID": 1}
+    }
+  ]
+}
+```
+
+In `alerts` mode each record represents a detection. Provide a timestamp with a UTC offset and a host name or asset ID. Supply stable source identifiers and rule IDs when available. An unclassified legacy record receives the rule identifier `unclassified`. The normalizer keeps source event time in UTC and stores the source record reference, environment and rule version in `extra`. Missing record IDs fall back to a content digest. Each canonical alert ID incorporates the environment, source, source record reference and rule ID. Replaying under a different source name gives the record a new identity. Duplicate identical inputs within a batch collapse to one detection. Conflicting records that use one detection identity produce a rejection.
+
+In `events` mode the local evaluator runs the repository's bundled Windows rules against each event. It accepts flat Windows fields and common ECS/Winlogbeat fields, including `winlog.event_data`. Each matching rule produces an alert with the rule file's SHA-256 digest. Valid events that match zero rules contribute zero alerts. The original payload remains attached to each detection. Use `alerts` mode for detections already evaluated by a SIEM or EDR.
+
+The resolver scopes entities to their environment. For process and logon identifiers it uses the supplied stable asset and boot identifiers when available. Entity metadata records hostname and boot fallbacks, so an analyst can inspect the identity assumptions. IP associations remain contextual evidence.
+
+## Read-only Elasticsearch and OpenSearch imports
+
+Use an append-only source with a sortable ingestion timestamp and a globally unique keyword tie-breaker with doc values. The default fields are `event.ingested` and `event.id`. Map and populate both fields before importing. The checkpoint follows ingestion order so delayed source event times can retain their historical timestamps. Documents inserted behind the committed sort position require a fresh replay with a separate checkpoint. Mutable indices require a snapshot or export for reproducible results. [Elasticsearch pagination](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results) · [OpenSearch pagination](https://docs.opensearch.org/latest/search-plugins/searching-data/paginate/)
+
+```powershell
+aegis search-import --endpoint https://siem.example.org --index alerts-read --checkpoint reports/lab-search.sqlite3 --environment lab --input-kind alerts
+```
+
+Configure a read-only credential in `AEGIS_SEARCH_API_KEY` or `AEGIS_SEARCH_BEARER_TOKEN`. HTTPS certificate validation is enabled. Use `--ca-file` for a private certificate authority. The connector sends searches to the configured index, refuses redirects, and retries transient connection errors, rate limits and temporary service failures. Use `--page-size` to control response size and `--limit` to cap records per replay. Each invocation correlates its batch independently.
+
+Use a dedicated checkpoint per destination database, environment and input mode. The connector saves its last sort position only after the replay succeeds with zero rejected records. A partially rejected replay retains the accepted cases and reports records to correct. Re-running an interrupted import reads again from the previous checkpoint. Concurrent acknowledgements cannot move a cursor backwards. Preserve the checkpoint alongside the case database when backing up a deployment.
+
+## Investigation API
+
+Use the same authenticated origin as the workbench. The default workstation configuration accepts loopback clients. The API accepts JSON requests up to 8 MiB and at most 10,000 source records in one replay.
+
+| Method and route | Result |
+|---|---|
+| `POST /api/v1/replays` | Submit `schema_version: 1` and a `records` array. Optional fields include `environment`, `source`, `input_kind`, `window_minutes`, and `gap_minutes`. The response contains a run ID, incident snapshots, and row-level rejections. |
+| `GET /api/v1/replays/<run_id>` | Recover the settings, rejection details, actor, and case IDs for a saved run. |
+| `GET /api/v1/cases` | List saved incidents ranked by score. |
+| `GET /api/v1/cases/<id>` | Read a versioned case bundle with an incident, evidence graph, timeline, and notes. |
+| `POST /api/v1/cases/<id>/notes` | Append a note using a JSON object with a `message` field. The server supplies the actor and timestamp. |
+| `GET /api/v1/cases/<id>/export` | Download the portable bundle. Add `?redact=1` to export a summary of severity, score, counts, and recognized technique IDs. |
+| `GET /api/v1/audit` | Read the 500 most recent replay, note, plan preview, and export actions. |
+
+A full bundle can be opened in the private Site through **Import data**. A ticketing or case-management adapter can store the case ID and consume either export. Case identity describes an immutable snapshot, so changes to evidence or scoring can produce a new case. An identical replay creates a new run and refers back to the same cases and analyst notes. Configure the same `AEGIS_DB` path when invoking CLI and web processes from different directories.

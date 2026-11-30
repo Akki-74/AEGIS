@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import defaultdict
 from pathlib import Path
 
+from aegis.correlate.evidence import incident_graph
 from aegis.config import AegisConfig
 from aegis.correlate.entity_resolution import EntityResolver
 from aegis.correlate.linker import AlertLinker
@@ -102,6 +104,7 @@ class CorrelationEngine:
         logger.info("Processing %d raw alerts through correlation pipeline...", len(alerts))
 
         # 1. Entity resolution & graph construction
+        alerts = sorted(alerts, key=lambda alert: (alert.timestamp, alert.alert_id))
         entity_map = self.resolver.resolve(alerts)
         entity_graph = self.resolver.build_entity_graph(alerts)
         logger.debug("Resolved %d distinct entities.", len(entity_map))
@@ -115,6 +118,10 @@ class CorrelationEngine:
 
         # 4. Construct Incident objects
         incidents: list[Incident] = []
+        entities_by_alert: dict[str, set[Entity]] = defaultdict(set)
+        for entity, associated_alerts in entity_map.items():
+            for alert in associated_alerts:
+                entities_by_alert[alert.alert_id].add(entity)
         for cluster_alerts in raw_clusters:
             if not cluster_alerts:
                 continue
@@ -139,9 +146,8 @@ class CorrelationEngine:
             # Identify entities touched by this cluster's alerts
             cluster_alert_ids = {a.alert_id for a in sorted_alerts}
             cluster_entities: set[Entity] = set()
-            for entity, associated_alerts in entity_map.items():
-                if any(a.alert_id in cluster_alert_ids for a in associated_alerts):
-                    cluster_entities.add(entity)
+            for alert_id in cluster_alert_ids:
+                cluster_entities.update(entities_by_alert[alert_id])
 
             # Recommend playbooks
             playbook_recs: set[str] = set()
@@ -165,7 +171,9 @@ class CorrelationEngine:
             )
 
             # Score incident and assess blast radius
-            incident.score = self.scorer.score(incident, asset_tags)
+            incident.evidence_graph = incident_graph(linked_graph, cluster_entities, sorted_alerts)
+            incident.score_factors = self.scorer.contributions(incident, asset_tags)
+            incident.score = max(0.0, min(1.0, sum(incident.score_factors.values())))
             incident.severity = self.scorer.classify_severity(incident.score)
             incident.blast_radius = self.scorer.compute_blast_radius(incident)
 

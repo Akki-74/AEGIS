@@ -14,8 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def client():
-    app = create_app(repo_root=REPO_ROOT, test_config={"TESTING": True})
+def client(tmp_path):
+    app = create_app(repo_root=REPO_ROOT, test_config={"TESTING": True, "AEGIS_DB": tmp_path / "cases.db", "AEGIS_LOG_DIR": tmp_path})
     with app.test_client() as client:
         yield client
 
@@ -23,7 +23,7 @@ def client():
 def test_index_redirect(client):
     resp = client.get("/")
     assert resp.status_code == 302
-    assert "/dashboard" in resp.headers["Location"]
+    assert "/workbench/" in resp.headers["Location"]
 
 
 def test_dashboard_page(client):
@@ -174,4 +174,4 @@ def test_api_session_note(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["status"] == "success"
-    assert data["entry"]["user"] == "test_operator"
+    assert data["entry"]["user"] == "local-analyst"

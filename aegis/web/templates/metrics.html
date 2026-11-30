@@ -4,104 +4,52 @@
 {% block page_title %}Empirical Evaluation & MITRE ATT&CK Matrix{% endblock %}
 
 {% block content %}
-<!-- Empirical Benchmarks Card -->
-<div class="card" style="margin-bottom: 24px;">
-  <div class="card-header">
-    <div class="card-title">📊 Multi-Dataset Noise Reduction & Compression Benchmarks</div>
-    <span class="badge badge-low">EMPIRICAL MEASUREMENTS</span>
-  </div>
-
-  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
-    <thead>
-      <tr style="border-bottom: 1px solid var(--border-strong); text-align: left; color: var(--text-muted);">
-        <th style="padding: 10px 14px;">Evaluation Dataset</th>
-        <th style="padding: 10px 14px;">Raw Alerts</th>
-        <th style="padding: 10px 14px;">Synthesized Incidents</th>
-        <th style="padding: 10px 14px;">Noise Reduction</th>
-        <th style="padding: 10px 14px;">Compression Ratio</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr style="border-bottom: 1px solid var(--border-subtle);">
-        <td style="padding: 12px 14px; font-weight: 600;">Full Attack Campaign (Fixture)</td>
-        <td class="mono" style="padding: 12px 14px;">20</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">1 Incident</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">95.0%</td>
-        <td class="mono" style="padding: 12px 14px; font-weight: 700;">20.0 : 1</td>
-      </tr>
-      <tr style="border-bottom: 1px solid var(--border-subtle);">
-        <td style="padding: 12px 14px; font-weight: 600;">Public OTRF Security Dataset (Sample)</td>
-        <td class="mono" style="padding: 12px 14px;">5</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">2 Incidents</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">60.0%</td>
-        <td class="mono" style="padding: 12px 14px; font-weight: 700;">2.5 : 1</td>
-      </tr>
-      <tr>
-        <td style="padding: 12px 14px; font-weight: 600;">Mixed Attack + Benign Administrative Baseline</td>
-        <td class="mono" style="padding: 12px 14px;">22</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-cyan);">2 Incidents</td>
-        <td class="mono" style="padding: 12px 14px; color: var(--accent-emerald); font-weight: 700;">90.9%</td>
-        <td class="mono" style="padding: 12px 14px; font-weight: 700;">11.0 : 1</td>
-      </tr>
-    </tbody>
+{% if benchmark %}
+<style>
+  .measurement { margin-bottom: 24px; overflow-x: auto; }
+  .measurement table { width: 100%; text-align: left; border-collapse: collapse; }
+  .measurement th, .measurement td { padding: .7rem; border-bottom: 1px solid var(--border-subtle); }
+  .measurement p { margin: .8rem 0; color: var(--text-muted); }
+</style>
+<section class="card measurement">
+  <h2 class="card-title">Labeled incident replay</h2>
+  <p>Fixture v{{ benchmark.dataset_version }} has {{ benchmark.records }} alerts across {{ benchmark.labeled_incidents }} labeled cases.
+     The table counts incorrectly grouped alert pairs and evidence pairs that differ from the {{ benchmark.labeled_links }} adjudicated links.</p>
+  <table>
+    <thead><tr><th>Method</th><th>Incidents</th><th>False merges</th><th>False splits</th><th>Extra links</th><th>Missed links</th></tr></thead>
+    <tbody>{% for name, method in benchmark.methods.items() %}
+      <tr><th>{{ name }}</th><td>{{ method.incidents }}</td><td>{{ method.membership.extra }}</td><td>{{ method.membership.missed }}</td><td>{{ method.evidence.extra }}</td><td>{{ method.evidence.missed }}</td></tr>
+    {% endfor %}</tbody>
   </table>
-</div>
-
-<!-- Sensitivity Analysis Table -->
-<div class="card" style="margin-bottom: 24px;">
-  <div class="card-header">
-    <div class="card-title">⏱ Sliding Window Sensitivity Analysis (T_gap = 10 min)</div>
-    <span class="badge badge-info">MIXED DATASET</span>
-  </div>
-
-  <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
-    <thead>
-      <tr style="border-bottom: 1px solid var(--border-strong); text-align: left; color: var(--text-muted);">
-        <th style="padding: 10px 14px;">Window Duration (W)</th>
-        <th style="padding: 10px 14px;">Raw Alerts</th>
-        <th style="padding: 10px 14px;">Synthesized Incidents</th>
-        <th style="padding: 10px 14px;">Noise Reduction</th>
-        <th style="padding: 10px 14px;">Cross-Cluster Pollution</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr style="border-bottom: 1px solid var(--border-subtle);">
-        <td class="mono" style="padding: 10px 14px;">15 minutes</td>
-        <td class="mono" style="padding: 10px 14px;">22</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
-      </tr>
-      <tr style="border-bottom: 1px solid var(--border-subtle); background: rgba(56, 189, 248, 0.05);">
-        <td class="mono" style="padding: 10px 14px; font-weight: 700; color: var(--accent-cyan);">30 minutes (Default)</td>
-        <td class="mono" style="padding: 10px 14px;">22</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan); font-weight: 700;">2</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald); font-weight: 700;">90.9%</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald); font-weight: 700;">0% (Clean Separation)</td>
-      </tr>
-      <tr style="border-bottom: 1px solid var(--border-subtle);">
-        <td class="mono" style="padding: 10px 14px;">60 minutes</td>
-        <td class="mono" style="padding: 10px 14px;">22</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
-      </tr>
-      <tr>
-        <td class="mono" style="padding: 10px 14px;">120 minutes</td>
-        <td class="mono" style="padding: 10px 14px;">22</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-cyan);">2</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">90.9%</td>
-        <td class="mono" style="padding: 10px 14px; color: var(--accent-emerald);">0% (Clean Separation)</td>
-      </tr>
-    </tbody>
+</section>
+<section class="card measurement">
+  <h2 class="card-title">Queue compression</h2>
+  <table>
+    <thead><tr><th>Fixture</th><th>Records</th><th>Incidents</th><th>Noise Reduction (queue size)</th><th>Compression</th></tr></thead>
+    <tbody>{% for name, row in benchmark.replays.items() %}
+      <tr><th>{{ name }}</th><td>{{ row.records }}</td><td>{{ row.incidents }}</td><td>{{ "%.1f"|format(100 * (1 - row.incidents / row.records)) }}%</td><td>{{ "%g"|format(row.compression) }} to 1</td></tr>
+    {% endfor %}</tbody>
   </table>
-</div>
+</section>
+<section class="card measurement">
+  <h2 class="card-title">Window sensitivity</h2>
+  <p>Results on the labeled replay with the inactivity gap fixed at {{ benchmark.gap_minutes }} minutes.</p>
+  <table>
+    <thead><tr><th>Window</th><th>Incidents</th><th>False merge pairs</th><th>False split pairs</th></tr></thead>
+    <tbody>{% for minutes, row in benchmark.sensitivity.items() %}
+      <tr><th>{{ minutes }} minutes</th><td>{{ row.incidents }}</td><td>{{ row.membership.extra }}</td><td>{{ row.membership.missed }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% else %}
+<p>The benchmark needs the versioned fixtures supplied with the project checkout.</p>
+{% endif %}
 
 <!-- ATT&CK Technique Coverage Grid -->
 <div class="card">
   <div class="card-header">
     <div class="card-title">🎯 MITRE ATT&CK Matrix Technique Coverage ({{ technique_map|length }} Techniques)</div>
-    <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">13 Rules Validated</span>
+    <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">{{ total_rules }} rules loaded</span>
   </div>
 
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">

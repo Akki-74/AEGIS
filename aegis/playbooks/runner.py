@@ -61,7 +61,7 @@ class PlaybookStepResult:
     step_id: int
     action: str
     target: str
-    status: str  # "dry_run", "executed", "blocked", "failed"
+    status: str  # "dry_run", "planned", "blocked", "failed"
     message: str
     rollback_procedure: str
     executed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -218,8 +218,8 @@ class PlaybookRunner:
                         f"No live infrastructure modified."
                     )
                 else:
-                    status = "executed"
-                    msg = f"[LIVE] Executed '{action}' on '{target}' approved by '{approved_by}'."
+                    status = "planned"
+                    msg = f"[PLAN] Proposed '{action}' on '{target}' for review by '{approved_by}'."
 
                 plan.step_results.append(
                     PlaybookStepResult(

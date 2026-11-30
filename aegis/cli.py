@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import uuid
 from pathlib import Path
@@ -31,6 +32,7 @@ import yaml
 from rich.console import Console
 
 from aegis import __version__
+from aegis.ingest.search_cli import search_import
 from aegis.config import AegisConfig
 from aegis.session_logger import SessionLogger
 
@@ -315,16 +317,24 @@ def correlate() -> None:
     default=None,
     help="Inactivity gap timeout in minutes to split clusters (default: 10).",
 )
+@click.option("--input-kind", type=click.Choice(["alerts", "events"]), default="alerts")
+@click.option("--source", default="file")
+@click.option("--environment", default="default")
 @click.pass_context
 def correlate_run(
     ctx: click.Context,
     input_file: str,
+    input_kind: str,
+    source: str,
+    environment: str,
     output: str | None,
     window_minutes: int | None = None,
     gap_minutes: int | None = None,
 ) -> None:
     """Run the sliding-window correlation engine on a set of alerts."""
-    from aegis.correlate.engine import CorrelationEngine
+    from aegis.workbench import CaseStore
+    from aegis.ingest.replay import read_records
+    from aegis.correlate.schema import Incident
     from aegis.config import AegisConfig, CorrelationConfig
 
     t0 = time.time()
@@ -344,8 +354,15 @@ def correlate_run(
     console.print("[bold green]▶ Running correlation engine[/bold green]")
     console.print(f"  Input:  {input_file}")
 
-    engine = CorrelationEngine(config)
-    incidents = engine.process_from_file(input_file)
+    try:
+        result = CaseStore().replay(read_records(input_file), source=source, environment=environment,
+                                    input_kind=input_kind, config=config)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    for rejected in result["rejected"]:
+        click.echo(json.dumps(rejected), err=True)
+    console.print(f"Saved run {result['run_id']}")
+    incidents = [Incident.from_dict(item) for item in result["incidents"]]
     dur = time.time() - t0
 
     console.print(f"[bold green]✔ Correlated into {len(incidents)} incident(s) ({dur:.3f}s)[/bold green]")
@@ -678,6 +695,9 @@ def session_history_cmd(limit: int) -> None:
 def web_cmd(ctx: click.Context, host: str, port: int, debug: bool, no_browser: bool) -> None:
     """Launch the interactive AEGIS Cyber-Ops Web Console."""
     import webbrowser
+    from aegis.web.workbench import loopback
+    if not loopback(host) and (debug or not os.environ.get("AEGIS_USERS_FILE")):
+        raise click.ClickException("Shared access requires AEGIS_USERS_FILE and debug disabled.")
     from aegis.web.app import create_app
 
     config = _load_config(ctx)
@@ -695,6 +715,27 @@ def web_cmd(ctx: click.Context, host: str, port: int, debug: bool, no_browser: b
             pass
 
     app.run(host=host, port=port, debug=debug)
+
+
+@main.command("create-login")
+@click.argument("username")
+@click.argument("output", type=click.Path(path_type=Path, dir_okay=False))
+@click.password_option(confirmation_prompt=True)
+def create_login(username: str, output: Path, password: str) -> None:
+    """Create an analyst password file for shared access."""
+    from werkzeug.security import generate_password_hash
+
+    if not username.strip() or ":" in username or not password:
+        raise click.ClickException("Supply a nonempty username and password.")
+    try:
+        with output.open("x", encoding="utf8") as stream:
+            json.dump({username: generate_password_hash(password)}, stream)
+    except FileExistsError as exc:
+        raise click.ClickException("Choose a new file. The selected file already exists.") from exc
+    click.echo(f"Created {output}. Set AEGIS_USERS_FILE to its absolute path.")
+
+
+main.add_command(search_import)
 
 
 if __name__ == "__main__":

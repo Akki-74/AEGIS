@@ -23,11 +23,13 @@ Algorithm
 from __future__ import annotations
 
 import logging
-from typing import Any
-
-import pandas as pd  # type: ignore[import-untyped]
+from itertools import pairwise
+from typing import TYPE_CHECKING, Any
 
 from aegis.correlate.schema import Alert
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 try:
     import networkx as nx  # type: ignore[import-untyped]
@@ -113,6 +115,7 @@ class TemporalClusterer:
     ) -> None:
         self.window_minutes = window_minutes
         self.gap_timeout_minutes = gap_timeout_minutes
+        self.last_candidate_count = 0
 
     # ── Public API ─────────────────────────────────────────────────
 
@@ -144,6 +147,7 @@ class TemporalClusterer:
             that will become one incident.  Groups are sorted by
             earliest alert timestamp (ascending).
         """
+        self.last_candidate_count = 0
         if not alerts:
             return []
 
@@ -161,32 +165,25 @@ class TemporalClusterer:
         sorted_alerts = sorted(deduped_alerts, key=lambda a: a.timestamp)
         alert_by_id: dict[str, Alert] = {a.alert_id: a for a in sorted_alerts}
 
-        # Collect which alerts touch each entity-graph edge, skipping weak contextual edges
-        alert_pairs: set[tuple[str, str]] = set()
-
-        for _u, _v, data in linked_graph.edges(data=True):
-            if data.get("exclude_from_hard_clustering", False):
-                continue
-            aid_set: set[str] = data.get("alert_ids", set())
-            aid_list = sorted(aid_set)
-            for i, id1 in enumerate(aid_list):
-                for id2 in aid_list[i + 1 :]:
-                    if id1 in alert_by_id and id2 in alert_by_id:
-                        alert_pairs.add((id1, id2))
-
-        # Union-Find with temporal window constraint
         ds = DisjointSet()
         for alert in sorted_alerts:
             ds.make_set(alert.alert_id)
 
         window_s = self.window_minutes * 60
 
-        for a1_id, a2_id in alert_pairs:
-            alert_1 = alert_by_id[a1_id]
-            alert_2 = alert_by_id[a2_id]
-            td = abs((alert_1.timestamp - alert_2.timestamp).total_seconds())
-            if td <= window_s:
-                ds.union(a1_id, a2_id)
+        # Every in-window pair on an edge is connected through its time-sorted
+        # neighbors. A gap exceeding the window separates every pair across it.
+        for _, _, data in linked_graph.edges(data=True):
+            if data.get("exclude_from_hard_clustering", False):
+                continue
+            edge_alerts = sorted(
+                (alert_by_id[aid] for aid in data.get("alert_ids", ()) if aid in alert_by_id),
+                key=lambda alert: (alert.timestamp, alert.alert_id),
+            )
+            for earlier, later in pairwise(edge_alerts):
+                self.last_candidate_count += 1
+                if (later.timestamp - earlier.timestamp).total_seconds() <= window_s:
+                    ds.union(earlier.alert_id, later.alert_id)
 
         # Extract components and split on gaps and reboot boundaries
         raw_groups = ds.components()
@@ -272,6 +269,8 @@ class TemporalClusterer:
             ``incident_count``, ``avg_alerts_per_incident``,
             ``max_alerts_per_incident``.
         """
+        import pandas as pd
+
         if window_range is None:
             window_range = range(10, 121, 10)
         if gap_range is None:

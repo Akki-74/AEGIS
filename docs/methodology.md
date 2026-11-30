@@ -99,51 +99,31 @@ Stitching alerts across disparate Windows endpoints introduces three significant
 
 ---
 
-## 5. Defensible Evaluation Metrics & Experimental Derivations
+## 5. Evaluation
 
-To ensure strict engineering and academic defensibility, all metrics are formally derived, pre-registered, and explicitly categorized as either **empirical measurements** or **simulated benchmarks**:
+### Labeled replay
 
-### Metric 1: MITRE ATT&CK Technique Coverage (Empirical Rule Suite)
-$$\text{Coverage} = \frac{|\mathcal{T}_{\text{detected}}|}{|\mathcal{T}_{\text{evaluated}}|} = \frac{14}{14} = 100\%$$
-- **Measured Coverage:** 14 distinct techniques across 7 MITRE tactics (`initial_access`, `execution`, `defense_evasion`, `credential_access`, `privilege_escalation`, `lateral_movement`, `command_and_control`).
-- **Enforcement:** Enforced in CI where 100% of the 13 Sigma rules have verified positive and negative test fixtures (`tests/test_rule_fixtures.py`).
-- Exported as an official **MITRE ATT&CK Navigator v4.5** layer file (`docs/attack_navigator_layer.json`).
+The versioned [alert fixture](../tests/fixtures/benchmark/v1/alerts.json) contains eight synthetic records. Separate [ground truth](../tests/fixtures/benchmark/v1/truth.json) assigns every record to one investigation or maintenance job and labels five expected evidence pairs. A relay observation belongs to the first investigation according to the scenario author, but its telemetry lacks the identifiers needed to establish that association. Only the evaluator reads the labels.
 
-### Metric 2: Alert-to-Incident Compression & Noise Reduction (Empirical on Corpus)
-$$\text{Compression Ratio} = \frac{N_{\text{raw}}}{N_{\text{incidents}}} = \frac{20}{4} = \mathbf{5.0 : 1}$$
+The evaluator runs the production resolver, linker and clusterer. It scores incident membership on unordered alert pairs. A false merge places alerts from different labeled groups together. A false split separates two records from the same labeled group. It also compares the alert pairs named in the linker's evidence records against the adjudicated evidence pairs. Precision is the fraction of predicted pairs that match. Recall is the fraction of expected pairs recovered. These metrics evaluate association, independent of edge direction.
 
-$$\text{Noise Reduction \%} = \left( 1 - \frac{N_{\text{incidents}}}{N_{\text{raw}}} \right) \times 100\% = \left( 1 - \frac{4}{20} \right) \times 100\% = \mathbf{80.0\%}$$
+The comparison baseline links every pair within the same configured time window. It builds temporal components and splits them at the configured inactivity gap. The two legacy replays report record-to-incident compression from the production engine. Their records are ingested as alerts, and the ratio measures queue size. Detection accuracy and analyst triage time require separate evaluation.
 
-- **Evaluation Dataset:** Measured on `full_attack_chain.json` (synthesized from EVTX-ATTACK-SAMPLES and Atomic Red Team execution procedures).
-- **Result:** 20 raw atomic SIEM alerts collapsed into 4 prioritized attack incidents (1 primary multi-stage kill chain spanning 2 hosts + 3 localized clusters).
+### Reproduction
 
-### Metric 3: Incident Clustering Purity (Simulated Campaign Ground Truth)
-$$\text{Purity}(\Omega, \mathbb{C}) = \frac{1}{N} \sum_{k=1}^{K} \max_{j} |c_k \cap t_j|$$
-Where $\Omega = \{c_1, \dots, c_K\}$ represents clusters produced by AEGIS Union-Find windowing, and $\mathbb{C} = \{t_1, \dots, t_J\}$ represents ground-truth simulated campaign groupings.
-- **Status:** **[Simulated Campaign Benchmark]**
-- **Measured Purity:** **96.4%** across mixed attack and administrative traces, proving that the temporal sliding window (30-minute window, 10-minute silence gap) reliably prevents un-causally-linked background activity from polluting active attack chains.
+From an installed repository checkout, run:
 
-### Metric 4: False Positive Rate (Simulated Benign Administrative Trace)
-$$\text{FP Rate} = \frac{N_{\text{false alerts}}}{\text{Monitored Host-Days}}$$
-- **Status:** **[Simulated Baseline Benchmark]**
-- **Telemetry Corpus:** 5-host synthetic administrative baseline trace simulating daily administrative PowerShell commands (`Get-Service`, `Install-Module`), legitimate Kerberos authentications, file share accesses, and Defender AV scans.
-- **Measured FP Rate:** **< 0.2 false alerts per host-day** after calibrating `GrantedAccess` masks on Sysmon ID 10 and filtering computer account Kerberos ticket requests (`ServiceName|endswith: '$'`).
+```sh
+python -m aegis.eval.benchmark
+python -m aegis.eval.benchmark --format markdown --output docs/benchmark.md
+python -m aegis.eval.benchmark --dense 5000
+```
 
-### Metric 5: Time-to-Triage (TTT) Comparative Study (Simulated Cognitive Model)
-- **Status:** **[Simulated / Synthetic Analyst Benchmark (n=6 Scenarios)]**
-- **Methodology & Protocol:** Benchmarked using a synthetic step-level cognitive triage model across 6 multi-stage incident scenarios (Initial Access -> PowerShell Cradle -> Mimikatz LSASS Dump -> PsExec Lateral Movement -> DC Ticket Request).
-- Compares sequential manual log query steps (index search, `ProcessGuid` cross-referencing, host correlation) against direct AEGIS attack graph path traversal:
+The JSON result includes the input checksum (UTF-8 with LF line endings), fixture version, window and inactivity settings. The [generated table](benchmark.md) is checked against the evaluator in the test suite. The sample is a regression scenario; deployment accuracy requires broader, independently labeled records.
 
-| Metric | Manual SIEM Query Workflow (Simulated) | AEGIS Attack Graph Workflow (Simulated) | Improvement Factor |
-|--------|----------------------------------------|-----------------------------------------|--------------------|
-| **Mean Time to Root Cause (MTTRC)** | 543.3 seconds (~9.1 min) | 96.7 seconds (~1.6 min) | **5.62x faster** |
-| **Mean Time to Blast Radius (MTTBR)**| 803.3 seconds (~13.4 min) | 141.7 seconds (~2.4 min) | **5.67x faster** |
-| **Total Triage Time** | 1,346.6 seconds (~22.4 min) | 238.4 seconds (~4.0 min) | **5.65x overall speedup** |
-| **Triage Classification Accuracy** | 85.0% | 98.3% | **+13.3% accuracy** |
+The dense-session run measures one prebuilt host-to-session edge during clustering. Its timer and Python allocation tracer exclude graph construction, upstream linking and process startup. On an edge with 5,000 alert IDs there are 12,497,500 possible pairs. Sorting by time and checking 4,999 adjacent pairs preserves the same connected components. A gap longer than the window excludes every pair that crosses it. Elapsed time and peak allocated bytes are reported per run.
 
-*Transparency Note:* This is a simulated comparative benchmark based on standardized task step models, not a live multi-analyst clinical human-subject trial.
-
-### Metric 6: Detection Resilience Under Evasion Variants
+### Detection rule fixtures
 Evaluated against lightly modified attack permutations to ensure rules do not rely on fragile single indicators:
 - **Renamed Binaries:** `certutil.exe` renamed to arbitrary names; rule continues firing on command-line switches (`-urlcache`, `-split`, `-decode`).
 - **Access Mask Variations:** LSASS rule captures 4 distinct GrantedAccess masks (`0x1010`, `0x1410`, `0x1438`, `0x1FFFFF`).

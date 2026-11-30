@@ -9,16 +9,15 @@ from __future__ import annotations
 
 import json
 import logging
-import time
+import os
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, url_for
 import yaml
 
-from aegis.config import AegisConfig, CorrelationConfig
-from aegis.correlate.engine import CorrelationEngine
-from aegis.correlate.schema import Alert, Incident
+from aegis.config import AegisConfig
+from aegis.correlate.schema import Incident
 from aegis.graph.builder import AttackGraphBuilder
 from aegis.pipelines.compile import RuleCompiler
 from aegis.playbooks.runner import PlaybookRunner, PlaybookSafetyError
@@ -49,27 +48,30 @@ def create_app(
     app.config["AEGIS_CONFIG"] = config or AegisConfig()
     app.config["REPO_ROOT"] = root
 
+    from aegis.workbench import CaseStore
+    from aegis.web.workbench import register_workbench
+    store = CaseStore(app.config.get("AEGIS_DB") or os.environ.get("AEGIS_DB") or root / "reports/workbench.sqlite3")
+    log_dir = Path(app.config.get("AEGIS_LOG_DIR", root / "logs"))
+    app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+    register_workbench(app, root, store)
+
     # ── Helper Loaders ──────────────────────────────────────────────────
 
     def _get_incidents() -> list[dict[str, Any]]:
         """Load incidents from reports/incidents.json or compute defaults."""
+        saved = store.incidents()
         incidents_file = root / "reports" / "incidents.json"
         if incidents_file.exists():
             try:
                 with incidents_file.open("r", encoding="utf-8") as f:
                     data = json.load(f)
                     if isinstance(data, list) and len(data) > 0:
-                        return data
+                        known = {i["incident_id"] for i in saved}
+                        return saved + [i for i in data if i.get("incident_id") not in known]
             except Exception as e:
                 logger.warning("Failed to load reports/incidents.json: %s", e)
 
-        # Fallback: Correlate full attack chain fixture
-        chain_fixture = root / "tests" / "fixtures" / "malicious" / "full_attack_chain.json"
-        if chain_fixture.exists():
-            engine = CorrelationEngine(app.config["AEGIS_CONFIG"])
-            incidents = engine.process_from_file(chain_fixture)
-            return [inc.to_dict() for inc in incidents]
-        return []
+        return saved
 
     def _get_rules() -> list[dict[str, Any]]:
         """Discover and load all Sigma rules."""
@@ -134,7 +136,7 @@ def create_app(
 
     def _get_sessions() -> list[dict[str, Any]]:
         """Load operational session history."""
-        log_file = root / "logs" / "aegis_session.jsonl"
+        log_file = log_dir / "aegis_session.jsonl"
         events: list[dict[str, Any]] = []
         if log_file.exists():
             try:
@@ -151,7 +153,7 @@ def create_app(
 
     @app.route("/")
     def index():
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("workbench", filename="index.html"))
 
     @app.route("/dashboard")
     def dashboard():
@@ -215,7 +217,7 @@ def create_app(
             active_tab="incidents",
             incidents=incidents,
             selected_incident=selected_inc,
-            graph_json=json.dumps(graph_data, default=str),
+            graph_json=graph_data,
             timeline=timeline,
         )
 
@@ -297,87 +299,33 @@ def create_app(
 
     @app.route("/metrics")
     def metrics_page():
+        from aegis.eval.benchmark import evaluate
+
         rules = _get_rules()
         all_techniques: dict[str, list[str]] = {}
         for r in rules:
             for tech in r.get("techniques", []):
                 all_techniques.setdefault(tech, []).append(r["title"])
 
+        try:
+            benchmark = evaluate(root / "tests" / "fixtures")
+        except FileNotFoundError:
+            benchmark = None
         return render_template(
             "metrics.html",
             active_tab="metrics",
+            benchmark=benchmark,
             technique_map=all_techniques,
             total_rules=len(rules),
         )
 
     # ── API Endpoints ───────────────────────────────────────────────────
 
-    @app.route("/api/correlate", methods=["POST"])
-    def api_correlate():
-        """Run correlation engine dynamically via JSON payload."""
-        req_data = request.get_json(silent=True) or {}
-        window_minutes = int(req_data.get("window_minutes", 30))
-        gap_minutes = int(req_data.get("gap_minutes", 10))
-        dataset_preset = req_data.get("dataset_preset")
-        raw_alerts_data = req_data.get("alerts")
-
-        alerts_list: list[Alert] = []
-
-        if raw_alerts_data and isinstance(raw_alerts_data, list):
-            for item in raw_alerts_data:
-                alerts_list.append(Alert.from_dict(item))
-        elif dataset_preset:
-            file_map: dict[str, Path | list[Path]] = {
-                "full_attack_chain": root / "tests" / "fixtures" / "malicious" / "full_attack_chain.json",
-                "otrf_sample": root / "tests" / "fixtures" / "public_datasets" / "otrf_attack_sample.json",
-                "admin_powershell": root / "tests" / "fixtures" / "benign" / "admin_powershell_session.json",
-                "mixed": [
-                    root / "tests" / "fixtures" / "malicious" / "full_attack_chain.json",
-                    root / "tests" / "fixtures" / "benign" / "admin_powershell_session.json",
-                ],
-            }
-            target = file_map.get(dataset_preset)
-            if isinstance(target, list):
-                for p in target:
-                    if p.exists():
-                        with p.open("r", encoding="utf-8") as f:
-                            alerts_list.extend([Alert.from_dict(d) for d in json.load(f)])
-            elif isinstance(target, Path) and target.exists():
-                with target.open("r", encoding="utf-8") as f:
-                    alerts_list = [Alert.from_dict(d) for d in json.load(f)]
-        else:
-            return jsonify({"error": "No alerts provided or valid dataset_preset selected"}), 400
-
-        t0 = time.time()
-        cfg = AegisConfig(
-            correlation=CorrelationConfig(
-                window_minutes=window_minutes,
-                gap_timeout_minutes=gap_minutes,
-            )
-        )
-        engine = CorrelationEngine(cfg)
-        incidents = engine.process(alerts_list)
-        dur = time.time() - t0
-
-        raw_count = len(alerts_list)
-        inc_count = len(incidents)
-        noise_red = ((raw_count - inc_count) / raw_count * 100) if raw_count else 0.0
-        ratio = f"{raw_count / inc_count:.1f}:1" if inc_count else "N/A"
-
-        out_incidents = [inc.to_dict() for inc in incidents]
-
-        return jsonify({
-            "status": "success",
-            "duration_s": round(dur, 4),
-            "raw_alert_count": raw_count,
-            "incident_count": inc_count,
-            "noise_reduction_pct": round(noise_red, 1),
-            "compression_ratio": ratio,
-            "incidents": out_incidents,
-        })
-
     @app.route("/api/incident/<incident_id>/graph", methods=["GET"])
     def api_incident_graph(incident_id: str):
+        saved = store.bundle(incident_id)
+        if saved:
+            return jsonify(saved)
         incidents = _get_incidents()
         for inc_dict in incidents:
             if inc_dict.get("incident_id") == incident_id:
@@ -469,8 +417,14 @@ def create_app(
         filename = req_data.get("filename", "credential_theft.yml")
         hosts = req_data.get("hosts", [])
         users = req_data.get("users", [])
-        dry_run = bool(req_data.get("dry_run", True))
-        approved_by = req_data.get("approved_by")
+        if not all(isinstance(xs, list) and len(xs) <= 100 and all(isinstance(x, str) and len(x) <= 255 for x in xs) for xs in (hosts, users)):
+            return jsonify(error="Invalid playbook target list"), 400
+        if not isinstance(filename, str) or filename not in {p.name for p in (root / "aegis/playbooks").glob("*.yml")}:
+            return jsonify(error="Unknown playbook"), 400
+        if any(type(req_data.get(k, False)) is not bool for k in ("dry_run", "allow_critical_target_override")):
+            return jsonify(error="Invalid simulation settings"), 400
+        dry_run = req_data.get("dry_run", True)
+        approved_by = g.actor if not dry_run else None
         allow_critical = bool(req_data.get("allow_critical_target_override", False))
         incident_id = req_data.get("incident_id")
 
@@ -485,6 +439,7 @@ def create_app(
                 allow_critical_target_override=allow_critical,
                 incident_id=incident_id,
             )
+            store.record(g.actor, "plan_preview", filename)
             return jsonify({
                 "status": "success",
                 "plan": plan.to_dict(),
@@ -504,13 +459,13 @@ def create_app(
     def api_add_session_note():
         """Record an analyst shift note."""
         req_data = request.get_json(silent=True) or {}
-        note = req_data.get("note", "").strip()
-        operator = req_data.get("operator", "web_analyst").strip()
+        note = req_data.get("note")
+        operator = g.actor
 
-        if not note:
+        if not isinstance(note, str) or not 1 <= len(note.strip()) <= 4000:
             return jsonify({"error": "Note text is required"}), 400
 
-        slogger = session_logger.SessionLogger(log_dir=root / "logs")
+        slogger = session_logger.SessionLogger(log_dir=log_dir)
         entry = slogger.add_note(note=note, author=operator)
         return jsonify({"status": "success", "entry": entry})
 

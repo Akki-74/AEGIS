@@ -34,6 +34,7 @@ The following edge-cases are handled by :class:`EntityResolver`:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 
@@ -46,6 +47,27 @@ logger = logging.getLogger(__name__)
 # Pre-compiled patterns for username normalisation.
 _UPN_RE = re.compile(r"^(?P<user>[^@]+)@(?P<domain>[^@]+)$")
 _DOWNLEVEL_RE = re.compile(r"^(?P<domain>[^\\]+)\\(?P<user>.+)$")
+
+
+def scoped_key(alert: Alert, key: str) -> str:
+    """Namespace identities by environment while retaining legacy keys in the default scope."""
+    environment = alert.extra.get("environment", "default")
+    if environment == "default":
+        return key
+    return json.dumps([environment, key], separators=(",", ":"))
+
+
+def host_key(alert: Alert) -> str:
+    asset = alert.extra.get("asset_id") or alert.hostname
+    return scoped_key(alert, str(asset).lower().strip())
+
+
+def process_or_session_key(alert: Alert, value: str) -> str:
+    host = host_key(alert)
+    boot = alert.extra.get("boot_id")
+    if boot:
+        return json.dumps([host, boot, value], separators=(",", ":"))
+    return f"{host}|{value}"
 
 
 class EntityResolver:
@@ -172,7 +194,8 @@ class EntityResolver:
             entities.append(
                 Entity(
                     entity_type=EntityType.HOST,
-                    entity_id=alert.hostname.lower().strip(),
+                    entity_id=host_key(alert),
+                    attributes={"hostname": alert.hostname, "identity_basis": "asset_id" if alert.extra.get("asset_id") else "hostname"},
                 )
             )
 
@@ -180,19 +203,19 @@ class EntityResolver:
         if alert.username:
             user_entity = self._normalise_user(alert.username)
             if user_entity is not None:
+                user_entity.entity_id = scoped_key(alert, user_entity.entity_id)
                 entities.append(user_entity)
 
         # 3. Process entity (composite key to avoid GUID reuse)
         if alert.process_guid:
-            composite_id = (
-                f"{alert.hostname.lower().strip()}|{alert.process_guid}"
-            )
+            composite_id = process_or_session_key(alert, alert.process_guid)
             entities.append(
                 Entity(
                     entity_type=EntityType.PROCESS,
                     entity_id=composite_id,
                     attributes={
                         "hostname": alert.hostname,
+                        "boot_scoped": bool(alert.extra.get("boot_id")),
                         "raw_guid": alert.process_guid,
                     },
                 )
@@ -200,16 +223,14 @@ class EntityResolver:
 
         # 3b. Parent process entity (same composite key logic)
         if alert.parent_process_guid:
-            composite_id = (
-                f"{alert.hostname.lower().strip()}"
-                f"|{alert.parent_process_guid}"
-            )
+            composite_id = process_or_session_key(alert, alert.parent_process_guid)
             entities.append(
                 Entity(
                     entity_type=EntityType.PROCESS,
                     entity_id=composite_id,
                     attributes={
                         "hostname": alert.hostname,
+                        "boot_scoped": bool(alert.extra.get("boot_id")),
                         "raw_guid": alert.parent_process_guid,
                         "is_parent": True,
                     },
@@ -218,14 +239,12 @@ class EntityResolver:
 
         # 4. Logon session entity (prefixed with hostname)
         if alert.logon_id:
-            session_id = (
-                f"{alert.hostname.lower().strip()}|{alert.logon_id.lower().strip()}"
-            )
+            session_id = process_or_session_key(alert, alert.logon_id.lower().strip())
             entities.append(
                 Entity(
                     entity_type=EntityType.LOGON_SESSION,
                     entity_id=session_id,
-                    attributes={"hostname": alert.hostname},
+                    attributes={"hostname": alert.hostname, "boot_scoped": bool(alert.extra.get("boot_id"))},
                 )
             )
 
@@ -234,7 +253,7 @@ class EntityResolver:
             entities.append(
                 Entity(
                     entity_type=EntityType.IP,
-                    entity_id=alert.source_ip,
+                    entity_id=scoped_key(alert, alert.source_ip),
                     attributes={"direction": "source"},
                 )
             )
@@ -242,7 +261,7 @@ class EntityResolver:
             entities.append(
                 Entity(
                     entity_type=EntityType.IP,
-                    entity_id=alert.dest_ip,
+                    entity_id=scoped_key(alert, alert.dest_ip),
                     attributes={"direction": "destination"},
                 )
             )
@@ -252,7 +271,7 @@ class EntityResolver:
             entities.append(
                 Entity(
                     entity_type=EntityType.NETWORK_SESSION,
-                    entity_id=alert.network_session_id,
+                    entity_id=scoped_key(alert, alert.network_session_id),
                 )
             )
 

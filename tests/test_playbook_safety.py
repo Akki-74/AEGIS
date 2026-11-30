@@ -79,8 +79,8 @@ def test_critical_target_override() -> None:
     assert plan.dry_run is False
     dc_steps = [s for s in plan.step_results if s.target.lower() == "dc01"]
     for s in dc_steps:
-        assert s.status == "executed"
-        assert "[LIVE]" in s.message
+        assert s.status == "planned"
+        assert "[PLAN]" in s.message
 
 
 def test_rollback_procedure_generation() -> None:

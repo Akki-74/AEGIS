@@ -201,14 +201,14 @@
                 </label>
                 <label style="font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                   <input type="radio" name="mode" value="live" onchange="toggleApprovalField(true)">
-                  <strong style="color: var(--accent-rose);">Live Execution</strong>
+                  <strong style="color: var(--accent-rose);">Review plan</strong>
                 </label>
               </div>
             </div>
 
             <div id="approval-box" style="display: none; border-top: 1px solid var(--border-subtle); padding-top: 10px; margin-top: 10px;">
               <label style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--accent-rose); margin-bottom: 4px;">
-                SENIOR ANALYST APPROVER SIGNATURE (REQUIRED FOR LIVE):
+                SENIOR ANALYST APPROVER SIGNATURE (PLAN REVIEW):
               </label>
               <input type="text" id="approver-id" class="mono" placeholder="e.g. soc_lead_analyst_01">
             </div>
@@ -216,13 +216,13 @@
             <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
               <input type="checkbox" id="override-critical" style="width: auto;">
               <label for="override-critical" style="font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
-                Allow Critical Target Override (Permit isolation of Domain Controllers / Gateways if checked).
+                Allow Critical Target Override (Include protected targets in the proposed plan).
               </label>
             </div>
           </div>
 
           <button type="submit" id="btn-run-pb" class="btn btn-primary" style="padding: 10px 20px;">
-            🛡 Execute Response Workflow
+            🛡 Preview response workflow
           </button>
         </form>
 
@@ -231,7 +231,7 @@
           <div style="border-top: 1px solid var(--border-subtle); padding-top: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-main);">
-                📋 Execution Outcome & Step Details
+                📋 Proposed actions & Step Details
               </div>
               <span id="plan-mode-badge" class="badge badge-low">DRY RUN</span>
             </div>
@@ -287,7 +287,7 @@
       });
       const data = await resp.json();
       btn.disabled = false;
-      btn.textContent = '🛡 Execute Response Workflow';
+      btn.textContent = '🛡 Preview response workflow';
 
       if (resp.status === 400 && data.status === 'blocked') {
         alert('BLOCKED BY SAFETY GUARDRAIL: ' + data.error);
@@ -308,7 +308,7 @@
         modeBadge.textContent = 'SIMULATION (DRY-RUN)';
         modeBadge.className = 'badge badge-low';
       } else {
-        modeBadge.textContent = 'LIVE EXECUTED (' + plan.approved_by + ')';
+        modeBadge.textContent = 'PLAN PREVIEW (' + plan.approved_by + ')';
         modeBadge.className = 'badge badge-high';
       }
 
@@ -329,24 +329,24 @@
 
         item.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span class="mono" style="font-weight: 600; font-size: 0.8rem; color: var(--accent-cyan);">${s.action} -> ${s.target}</span>
-            <span class="badge badge-${s.status === 'blocked' ? 'critical' : (s.status === 'executed' ? 'high' : 'info')}">${s.status.toUpperCase()}</span>
+            <span class="mono" style="font-weight: 600; font-size: 0.8rem; color: var(--accent-cyan);">${escapeText(s.action)} -> ${escapeText(s.target)}</span>
+            <span class="badge badge-${s.status === 'blocked' ? 'critical' : (s.status === 'planned' ? 'high' : 'info')}">${escapeText(s.status.toUpperCase())}</span>
           </div>
-          <div style="font-size: 0.78rem; color: var(--text-muted);">${s.message}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">${escapeText(s.message)}</div>
         `;
         stepsCont.appendChild(item);
       });
 
       const rbCont = document.getElementById('plan-rollback-container');
       if (plan.recovery_plan && plan.recovery_plan.length > 0) {
-        rbCont.innerHTML = plan.recovery_plan.map((r, i) => `<div>${i + 1}. ${r}</div>`).join('');
+        rbCont.innerHTML = plan.recovery_plan.map((r, i) => `<div>${i + 1}. ${escapeText(r)}</div>`).join('');
       } else {
         rbCont.textContent = 'No recovery actions required.';
       }
 
     } catch (e) {
       btn.disabled = false;
-      btn.textContent = '🛡 Execute Response Workflow';
+      btn.textContent = '🛡 Preview response workflow';
       alert('Error communicating with playbook API: ' + e.message);
     }
   }

@@ -42,6 +42,8 @@ class AttackGraphBuilder:
 
     def build(self, incident: Any) -> dict[str, Any]:
         """Build a Cytoscape.js-compatible JSON graph from *incident*."""
+        if getattr(incident, "evidence_graph", None) is not None:
+            return incident.evidence_graph
         nodes = self._build_nodes(incident)
         edges = self._build_edges(incident)
         return {"nodes": nodes, "edges": edges}

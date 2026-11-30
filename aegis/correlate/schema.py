@@ -28,6 +28,8 @@ string).
 from __future__ import annotations
 
 import enum
+import hashlib
+import json
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -203,22 +205,14 @@ class Alert:
 
         # ── Field alias resolution ──
         raw_ts = data.get("timestamp") or data.get("TimeCreated") or data.get("@timestamp")
-        if raw_ts is None:
-            raw_ts = datetime.now(timezone.utc)
-        elif isinstance(raw_ts, str):
-            # Clean trailing Z or nanoseconds for Python datetime
-            clean_ts = raw_ts.replace("Z", "+00:00")
-            # If sub-second precision is > 6 digits (e.g. 7 digits from Windows .0000000), truncate to 6
-            if "." in clean_ts and "+" in clean_ts:
-                dot_idx = clean_ts.index(".")
-                plus_idx = clean_ts.index("+")
-                frac = clean_ts[dot_idx + 1:plus_idx]
-                if len(frac) > 6:
-                    clean_ts = clean_ts[:dot_idx + 7] + clean_ts[plus_idx:]
+        if isinstance(raw_ts, str):
             try:
-                raw_ts = datetime.fromisoformat(clean_ts)
-            except Exception:
-                raw_ts = datetime.now(timezone.utc)
+                raw_ts = datetime.fromisoformat(raw_ts)
+            except ValueError as exc:
+                raise ValueError("Invalid event timestamp") from exc
+        if not isinstance(raw_ts, datetime) or raw_ts.utcoffset() is None:
+            raise ValueError("Event timestamp must include a UTC offset")
+        raw_ts = raw_ts.astimezone(timezone.utc)
 
         hostname = (
             data.get("hostname")
@@ -237,6 +231,7 @@ class Alert:
             data.get("process_guid")
             or data.get("ProcessGUID")
             or data.get("ProcessGuid")
+            or data.get("SourceProcessGuid")
             or ""
         )
         parent_process_guid = (
@@ -247,9 +242,9 @@ class Alert:
         )
         logon_id = str(data.get("logon_id") or data.get("LogonId") or "")
         source_ip = str(data.get("source_ip") or data.get("SourceIp") or data.get("IpAddress") or "")
-        dest_ip = str(data.get("dest_ip") or data.get("DestinationIp") or "")
+        dest_ip = str(data.get("dest_ip") or data.get("DestinationIp") or data.get("DestIp") or "")
 
-        rule_id = str(data.get("rule_id") or data.get("RuleId") or str(uuid.uuid4()))
+        rule_id = str(data.get("rule_id") or data.get("RuleId") or data.get("RuleName") or "unclassified")
         rule_name = str(data.get("rule_name") or data.get("RuleName") or "Security Alert")
 
         # ── MITRE technique / tactic resolution ──
@@ -293,7 +288,7 @@ class Alert:
         raw_sev: Any = "medium"
         if mitre_tech in _TECH_TACTIC_MAP:
             inferred_tactic, inferred_sev = _TECH_TACTIC_MAP[mitre_tech]
-            mitre_tactic = inferred_tactic
+            mitre_tactic = data.get("mitre_tactic") or inferred_tactic
             raw_sev = inferred_sev
 
         if "severity" in data:
@@ -309,7 +304,10 @@ class Alert:
             except ValueError:
                 severity = Severity.MEDIUM
 
-        alert_id = str(data.get("alert_id") or data.get("id") or str(uuid.uuid4()))
+        alert_id = data.get("alert_id") or data.get("id")
+        if not alert_id:
+            canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+            alert_id = hashlib.sha256(canonical.encode()).hexdigest()
 
         return cls(
             rule_id=rule_id,
@@ -326,7 +324,9 @@ class Alert:
             logon_id=logon_id,
             source_ip=source_ip,
             dest_ip=dest_ip,
-            alert_id=alert_id,
+            network_session_id=str(data.get("network_session_id") or ""),
+            extra=dict(data.get("extra") or {}),
+            alert_id=str(alert_id),
         )
 
 
@@ -455,6 +455,9 @@ class Incident:
     playbook_recommendations: list[str] = field(default_factory=list)
     incident_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
+    evidence_graph: dict[str, Any] | None = None
+    score_factors: dict[str, float] = field(default_factory=dict)
+
     # ── Serialisation ──────────────────────────────────────────────
 
     def to_dict(self) -> dict[str, Any]:
@@ -464,6 +467,8 @@ class Incident:
         """
         return {
             "incident_id": self.incident_id,
+            "evidence_graph": self.evidence_graph,
+            "score_factors": self.score_factors,
             "score": round(self.score, 4),
             "severity": self.severity,
             "start_time": self.start_time.isoformat(),
@@ -474,7 +479,7 @@ class Incident:
             "users": sorted(self.users),
             "alert_count": len(self.alerts),
             "alerts": [a.to_dict() for a in self.alerts],
-            "entities": [e.to_dict() for e in self.entities],
+            "entities": [e.to_dict() for e in sorted(self.entities, key=lambda e: (e.entity_type.value, e.entity_id))],
             "blast_radius": self.blast_radius,
             "playbook_recommendations": self.playbook_recommendations,
         }
@@ -485,6 +490,8 @@ class Incident:
         JSON)."""
         return cls(
             incident_id=d.get("incident_id", str(uuid.uuid4())),
+            evidence_graph=d.get("evidence_graph"),
+            score_factors=d.get("score_factors", {}),
             alerts=[Alert.from_dict(a) for a in d.get("alerts", [])],
             entities={Entity.from_dict(e) for e in d.get("entities", [])},
             techniques=set(d.get("techniques", [])),

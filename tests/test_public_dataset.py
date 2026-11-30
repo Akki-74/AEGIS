@@ -12,11 +12,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import yaml
 
 from aegis.correlate.engine import CorrelationEngine
-from aegis.correlate.schema import Alert
-from aegis.eval.rule_evaluator import evaluate_detection_block
+from aegis.ingest.replay import normalize_records
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 DATASET_PATH = Path(__file__).resolve().parent / "fixtures" / "public_datasets" / "otrf_attack_sample.json"
@@ -29,38 +27,8 @@ def test_public_dataset_detection_and_correlation_end_to_end() -> None:
         events = json.load(f)
     assert len(events) >= 5, "Public dataset must contain multiple event steps"
 
-    # 2. Load all Sigma rules
-    rules = []
-    for rule_path in RULES_DIR.rglob("*.yml"):
-        with rule_path.open("r", encoding="utf-8") as f:
-            rules.append((rule_path.stem, yaml.safe_load(f)))
-
-    # 3. Match events against rules
-    generated_alerts: list[Alert] = []
-    for event in events:
-        for rule_stem, rule_def in rules:
-            if evaluate_detection_block(rule_def["detection"], event):
-                tags = rule_def.get("tags", [])
-                technique = next((t.split("attack.")[1].upper() for t in tags if "attack.t" in t), "")
-                tactic = next((t.split("attack.")[1] for t in tags if not t.startswith("attack.t")), "execution")
-                
-                alert_dict = {
-                    "rule_id": rule_def.get("id", rule_stem),
-                    "rule_name": rule_def.get("title", rule_stem),
-                    "mitre_technique": technique,
-                    "mitre_tactic": tactic,
-                    "timestamp": event.get("TimeCreated"),
-                    "hostname": event.get("Computer", "UNKNOWN"),
-                    "username": event.get("User") or event.get("TargetUserName") or "SYSTEM",
-                    "process_guid": event.get("ProcessGuid") or event.get("SourceProcessGuid"),
-                    "parent_process_guid": event.get("ParentProcessGuid"),
-                    "logon_id": event.get("LogonId"),
-                    "source_ip": event.get("IpAddress"),
-                    "dest_ip": event.get("DestIp"),
-                    "severity": rule_def.get("level", "medium"),
-                    "raw_event": event,
-                }
-                generated_alerts.append(Alert.from_dict(alert_dict))
+    generated_alerts, rejected = normalize_records(events, input_kind="events")
+    assert not rejected
 
     # 4. Verify detection accuracy
     assert len(generated_alerts) >= 5, f"Expected >= 5 rule detections, got {len(generated_alerts)}"

@@ -42,6 +42,7 @@ from typing import Any
 
 import networkx as nx  # type: ignore[import-untyped]
 
+from aegis.correlate.entity_resolution import EntityResolver, host_key, process_or_session_key, scoped_key
 from aegis.correlate.schema import Alert, Entity, EntityType, EvidenceType, LinkEvidence
 
 logger = logging.getLogger(__name__)
@@ -138,21 +139,15 @@ class AlertLinker:
         proc_index: dict[str, list[Alert]] = {}
         for alert in alerts:
             if alert.process_guid:
-                key = f"{alert.hostname.lower().strip()}|{alert.process_guid}"
+                key = process_or_session_key(alert, alert.process_guid)
                 proc_index.setdefault(key, []).append(alert)
 
         for alert in alerts:
             if not alert.parent_process_guid:
                 continue
 
-            parent_key = (
-                f"{alert.hostname.lower().strip()}"
-                f"|{alert.parent_process_guid}"
-            )
-            child_key = (
-                f"{alert.hostname.lower().strip()}"
-                f"|{alert.process_guid}"
-            )
+            parent_key = process_or_session_key(alert, alert.parent_process_guid)
+            child_key = process_or_session_key(alert, alert.process_guid)
             if not alert.process_guid:
                 continue
 
@@ -189,6 +184,7 @@ class AlertLinker:
                 is_direct_causal=True,
                 evidence_summary=f"Direct process tree lineage ({parent_key} -> {child_key})",
                 alert_ids={alert.alert_id, parent_alerts[0].alert_id},
+                endpoints=(parent_alerts[0].alert_id, alert.alert_id),
             )
 
         logger.debug("Process-lineage linking complete.")
@@ -206,7 +202,7 @@ class AlertLinker:
         session_index: dict[str, list[Alert]] = {}
         for alert in alerts:
             if alert.logon_id:
-                key = f"{alert.hostname.lower().strip()}|{alert.logon_id.lower().strip()}"
+                key = process_or_session_key(alert, alert.logon_id.lower().strip())
                 session_index.setdefault(key, []).append(alert)
 
         for session_key, session_alerts in session_index.items():
@@ -222,7 +218,7 @@ class AlertLinker:
                 continue
 
             # Connect host entity to session entity (reinforce).
-            hostname = session_key.split("|")[0]
+            hostname = host_key(session_alerts[0])
             host_entity = Entity(
                 entity_type=EntityType.HOST,
                 entity_id=hostname,
@@ -246,6 +242,7 @@ class AlertLinker:
                     is_direct_causal=False,
                     evidence_summary=f"Logon session continuity ({session_key}) across {len(session_alerts)} alert(s)",
                     alert_ids={a.alert_id for a in session_alerts},
+                    endpoints=(session_alerts[0].alert_id, session_alerts[-1].alert_id),
                 )
 
         logger.debug("Session-continuity linking complete.")
@@ -269,25 +266,25 @@ class AlertLinker:
         # Build a reverse index: IP → hostname(s) observed for that IP.
         ip_to_hosts: dict[str, set[str]] = {}
         for alert in alerts:
-            host = alert.hostname.lower().strip()
+            host = host_key(alert)
             if alert.source_ip:
-                ip_to_hosts.setdefault(alert.source_ip, set()).add(host)
+                ip_to_hosts.setdefault(scoped_key(alert, alert.source_ip), set()).add(host)
             if alert.dest_ip:
-                ip_to_hosts.setdefault(alert.dest_ip, set()).add(host)
+                ip_to_hosts.setdefault(scoped_key(alert, alert.dest_ip), set()).add(host)
 
         # Build index: hostname → sorted alerts with logon_id set
         host_logon_alerts: dict[str, list[Alert]] = {}
         for alert in alerts:
             if alert.logon_id:
-                host = alert.hostname.lower().strip()
+                host = host_key(alert)
                 host_logon_alerts.setdefault(host, []).append(alert)
 
         for alert in alerts:
             if not alert.dest_ip:
                 continue
 
-            src_host = alert.hostname.lower().strip()
-            dest_hosts = ip_to_hosts.get(alert.dest_ip, set()) - {src_host}
+            src_host = host_key(alert)
+            dest_hosts = ip_to_hosts.get(scoped_key(alert, alert.dest_ip), set()) - {src_host}
 
             for dest_host in dest_hosts:
                 logon_alerts = host_logon_alerts.get(dest_host, [])
@@ -317,6 +314,7 @@ class AlertLinker:
                                 is_direct_causal=False,
                                 evidence_summary=f"Inferred network lateral hop: {src_host} -> {dest_host} followed by logon in {td:.1f}s",
                                 alert_ids={alert.alert_id, logon_alert.alert_id},
+                                endpoints=(alert.alert_id, logon_alert.alert_id),
                             )
 
         logger.debug("Lateral-movement linking complete.")
@@ -331,8 +329,6 @@ class AlertLinker:
         This is a *weak* signal — administrators routinely log into many
         hosts — so confidence is lower (0.60).
         """
-        from aegis.correlate.entity_resolution import EntityResolver
-
         resolver = EntityResolver()
 
         # user_entity_id → list[(host_entity, alert)]
@@ -345,9 +341,9 @@ class AlertLinker:
                 continue
             host_ent = Entity(
                 entity_type=EntityType.HOST,
-                entity_id=alert.hostname.lower().strip(),
+                entity_id=host_key(alert),
             )
-            user_index.setdefault(user_ent.entity_id, []).append(
+            user_index.setdefault(scoped_key(alert, user_ent.entity_id), []).append(
                 (host_ent, alert)
             )
 
@@ -379,6 +375,7 @@ class AlertLinker:
                             is_direct_causal=False,
                             evidence_summary=f"Shared user activity: {entries[0][1].username} across {host_a.entity_id} and {host_b.entity_id}",
                             alert_ids={alert_a.alert_id, alert_b.alert_id},
+                            endpoints=(alert_a.alert_id, alert_b.alert_id),
                             exclude_from_hard_clustering=self.exclude_weak_contextual_from_merge,
                         )
 
@@ -399,6 +396,7 @@ class AlertLinker:
         is_direct_causal: bool = False,
         evidence_summary: str = "",
         alert_ids: set[str] | None = None,
+        endpoints: tuple[str, str] = ("", ""),
         exclude_from_hard_clustering: bool = False,
     ) -> None:
         """Add or update a semantically-typed edge with retained causal/associative evidence."""
@@ -407,12 +405,13 @@ class AlertLinker:
             evidence_type=evidence_type,
             is_direct_causal=is_direct_causal,
             confidence=confidence,
-            source_alert_id=min(aids) if aids else "",
-            target_alert_id=max(aids) if aids else "",
+            source_alert_id=endpoints[0],
+            target_alert_id=endpoints[1],
             reason=evidence_summary,
             timestamp_delta_seconds=temporal_distance_seconds,
         )
 
+        record = {**evidence_entry.to_dict(), "link_type": link_type, "alert_ids": sorted(aids)}
         if graph.has_edge(u, v):
             data: dict[str, Any] = graph[u][v]
             existing_types: set[str] = data.setdefault(
@@ -427,11 +426,13 @@ class AlertLinker:
             )
             data["is_direct_causal"] = data.get("is_direct_causal", False) or is_direct_causal
             edge_aids: set[str] = data.setdefault("alert_ids", set())
+            if "weight" in data and "observed_ids" not in data:
+                data["observed_ids"] = edge_aids.copy()
             edge_aids.update(aids)
             data["alert_ids"] = edge_aids
 
             ev_records: list[dict[str, Any]] = data.setdefault("evidence_records", [])
-            ev_records.append(evidence_entry.to_dict())
+            ev_records.append(record)
             data["evidence_records"] = ev_records
 
             # Only mark excluded if all explaining heuristics agree
@@ -461,7 +462,7 @@ class AlertLinker:
                 temporal_distance_seconds=temporal_distance_seconds,
                 evidence_type=evidence_type.value,
                 is_direct_causal=is_direct_causal,
-                evidence_records=[evidence_entry.to_dict()],
+                evidence_records=[record],
                 alert_ids=aids,
                 exclude_from_hard_clustering=exclude_from_hard_clustering,
             )

@@ -1,0 +1,140 @@
+[
+  {
+    "alert_id": "a1",
+    "timestamp": "2025-01-07T10:00:00.000Z",
+    "hostname": "LAB-WS01",
+    "username": "researcher",
+    "rule_id": "process-start",
+    "rule_name": "Endpoint process alert",
+    "source": "lab-replay",
+    "source_record_id": "record-1",
+    "raw_event": {
+      "record_id": "record-1",
+      "message": "Endpoint process alert",
+      "computer": "LAB-WS01"
+    },
+    "process_guid": "p101",
+    "mitre_technique": "T1059.001"
+  },
+  {
+    "alert_id": "b1",
+    "timestamp": "2025-01-07T10:00:12.000Z",
+    "hostname": "LAB-WS02",
+    "username": "operator",
+    "rule_id": "process-start",
+    "rule_name": "Unusual process execution",
+    "source": "lab-replay",
+    "source_record_id": "record-2",
+    "raw_event": {
+      "record_id": "record-2",
+      "message": "Unusual process execution",
+      "computer": "LAB-WS02"
+    },
+    "process_guid": "p201",
+    "mitre_technique": "T1059"
+  },
+  {
+    "alert_id": "c1",
+    "timestamp": "2025-01-07T10:00:17.000Z",
+    "hostname": "LAB-WS01",
+    "username": "maintenance",
+    "rule_id": "inventory",
+    "rule_name": "Scheduled inventory started",
+    "source": "lab-replay",
+    "source_record_id": "record-3",
+    "raw_event": {
+      "record_id": "record-3",
+      "message": "Scheduled inventory started",
+      "computer": "LAB-WS01"
+    },
+    "logon_id": "session-7",
+    "severity": "low"
+  },
+  {
+    "alert_id": "a2",
+    "timestamp": "2025-01-07T10:00:32.000Z",
+    "hostname": "LAB-WS01",
+    "username": "researcher",
+    "rule_id": "endpoint-egress",
+    "rule_name": "Child process opened an outbound connection",
+    "source": "lab-replay",
+    "source_record_id": "record-4",
+    "raw_event": {
+      "record_id": "record-4",
+      "message": "Child process opened an outbound connection",
+      "computer": "LAB-WS01"
+    },
+    "process_guid": "p102",
+    "parent_process_guid": "p101",
+    "dest_ip": "192.0.2.20",
+    "mitre_technique": "T1021"
+  },
+  {
+    "alert_id": "b2",
+    "timestamp": "2025-01-07T10:00:41.000Z",
+    "hostname": "LAB-WS02",
+    "username": "operator",
+    "rule_id": "process-child",
+    "rule_name": "Child process alert",
+    "source": "lab-replay",
+    "source_record_id": "record-5",
+    "raw_event": {
+      "record_id": "record-5",
+      "message": "Child process alert",
+      "computer": "LAB-WS02"
+    },
+    "process_guid": "p202",
+    "parent_process_guid": "p201",
+    "mitre_technique": "T1055"
+  },
+  {
+    "alert_id": "a3",
+    "timestamp": "2025-01-07T10:00:47.000Z",
+    "hostname": "LAB-SRV01",
+    "username": "remote-user",
+    "rule_id": "server-logon",
+    "rule_name": "Server logon after outbound connection",
+    "source": "lab-replay",
+    "source_record_id": "record-6",
+    "raw_event": {
+      "record_id": "record-6",
+      "message": "Server logon after outbound connection",
+      "computer": "LAB-SRV01"
+    },
+    "source_ip": "192.0.2.20",
+    "logon_id": "session-9",
+    "mitre_technique": "T1021.002"
+  },
+  {
+    "alert_id": "c2",
+    "timestamp": "2025-01-07T10:00:54.000Z",
+    "hostname": "LAB-WS01",
+    "username": "maintenance",
+    "rule_id": "inventory",
+    "rule_name": "Scheduled inventory completed",
+    "source": "lab-replay",
+    "source_record_id": "record-7",
+    "raw_event": {
+      "record_id": "record-7",
+      "message": "Scheduled inventory completed",
+      "computer": "LAB-WS01"
+    },
+    "logon_id": "session-7",
+    "severity": "low"
+  },
+  {
+    "alert_id": "a4",
+    "timestamp": "2025-01-07T10:01:05.000Z",
+    "hostname": "LAB-RELAY",
+    "username": "service",
+    "rule_id": "relay-observation",
+    "rule_name": "Relay activity with missing endpoint identifiers",
+    "source": "lab-replay",
+    "source_record_id": "record-8",
+    "raw_event": {
+      "record_id": "record-8",
+      "message": "Relay activity with missing endpoint identifiers",
+      "computer": "LAB-RELAY"
+    }
+  }
+]

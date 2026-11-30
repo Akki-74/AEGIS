@@ -235,7 +235,7 @@
     <!-- Timeline Tab -->
     <div id="tab-timeline" class="tab-content">
       {% for event in timeline %}
-        <div class="timeline-item" onclick="highlightTimelineEvent('{{ event.rule_id }}', '{{ event.process_guid or "" }}')">
+        <div class="timeline-item" data-rule="{{ event.rule_id }}" data-process="{{ event.process_guid }}" onclick="highlightTimelineEvent(this.dataset.rule, this.dataset.process)">
           <div class="timeline-dot" style="{% if event.severity == 'critical' %}background: var(--sev-critical);{% elif event.severity == 'high' %}background: var(--sev-high);{% endif %}"></div>
           <div class="mono" style="font-size: 0.7rem; color: var(--text-dim); margin-bottom: 2px;">
             {{ event.timestamp[:19] }}
@@ -294,7 +294,7 @@
 
 {% block scripts %}
 <script>
-  let rawGraph = {{ graph_json|safe }};
+  let rawGraph = {{ graph_json|tojson }};
   let cy = null;
 
   function switchIncident(id) {
@@ -451,8 +451,8 @@
       row.style.background = 'var(--bg-elevated)';
       row.style.padding = '8px 12px';
       row.style.borderRadius = '6px';
-      row.innerHTML = `<div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase;">${label}</div>
-                       <div class="mono" style="font-size: 0.8rem; word-break: break-all; color: var(--text-main); margin-top: 2px;">${val || 'None'}</div>`;
+      row.innerHTML = `<div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase;">${escapeText(label)}</div>
+                       <div class="mono" style="font-size: 0.8rem; word-break: break-all; color: var(--text-main); margin-top: 2px;">${escapeText(val || 'None')}</div>`;
       propsDiv.appendChild(row);
     };
 
@@ -484,8 +484,8 @@
       row.style.background = 'var(--bg-elevated)';
       row.style.padding = '8px 12px';
       row.style.borderRadius = '6px';
-      row.innerHTML = `<div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase;">${label}</div>
-                       <div class="mono" style="font-size: 0.8rem; word-break: break-all; color: var(--text-main); margin-top: 2px;">${val}</div>`;
+      row.innerHTML = `<div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase;">${escapeText(label)}</div>
+                       <div class="mono" style="font-size: 0.8rem; word-break: break-all; color: var(--text-main); margin-top: 2px;">${escapeText(val)}</div>`;
       propsDiv.appendChild(row);
     };
 

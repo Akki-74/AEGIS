@@ -11,7 +11,6 @@ Uses Jinja2 to produce a self-contained HTML file that embeds:
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -65,7 +64,7 @@ class HTMLReportRenderer:
         template = self._env.get_template("incident_report.html")
         html = template.render(
             incident=incident,
-            graph_json=json.dumps(graph_data, default=str),
+            graph_json=graph_data,
             timeline=timeline,
             techniques=sorted(set(techs)),
             time_start=start.isoformat() if hasattr(start, "isoformat") else str(start),
