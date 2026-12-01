@@ -1,0 +1,19 @@
+{
+  "cmd_lsass_memory_dumpert_syscalls": [
+    {"lines": [51, 53, 68, 73], "basis": "All four records reference the same Dumpert process GUID as source or target on WORKSTATION5."}
+  ],
+  "psh_lsass_memory_dump_comsvcs": [
+    {"lines": [74, 76, 106, 107], "basis": "Line 107 records the PowerShell child. The other three records reference that child's GUID as source or target."}
+  ],
+  "rdp_interactive_taskmanager_lsass_dump": [
+    {"lines": [3989, 4927, 4937], "basis": "The same Task Manager instance accesses the same LSASS instance. Its creation is recorded on line 3459."},
+    {"lines": [4541], "basis": "Lines 4501 and 4513 identify a separate NETWORK SERVICE Group Policy process and its console child."}
+  ],
+  "empire_over_pth_patch_lsass": [
+    {"lines": [497, 521, 5115, 5192], "basis": "The source PowerShell instance on lines 497 and 5115 creates the children on lines 493 and 5104. Lines 521 and 5192 reference those child GUIDs as targets."}
+  ],
+  "metasploit_procdump_lsass_memory_dump": [
+    {"lines": [23273, 23302, 23337, 23342, 23352, 23375], "basis": "The ProcDump and ProcDump64 instances appear as targets or actors in the same dump episode. The console on lines 23302 and 23352 references those exact instances."},
+    {"lines": [6375, 6399], "basis": "Two access events share one Edge source process and reference its identity helpers. This is a distinct browser process episode."}
+  ]
+}

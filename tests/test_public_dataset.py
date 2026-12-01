@@ -1,8 +1,8 @@
 """
-tests.test_public_dataset — End-to-end evaluation of public datasets (OTRF / EVTX-ATTACK-SAMPLES).
+End-to-end replay of the five-event synthetic Windows scenario.
 
 Validates that:
-1. Public telemetry samples run through AEGIS detection rules without modification.
+1. The synthetic events run through AEGIS detection rules without modification.
 2. Detections produce valid, normalized Alert objects with correct ATT&CK mappings.
 3. The in-memory correlation engine successfully links cross-host alerts into ranked attack chains.
 """
@@ -21,8 +21,7 @@ DATASET_PATH = Path(__file__).resolve().parent / "fixtures" / "public_datasets" 
 
 
 def test_public_dataset_detection_and_correlation_end_to_end() -> None:
-    """Run public OTRF / EVTX-ATTACK-SAMPLES dataset through detection rules and correlation engine."""
-    # 1. Load public dataset
+    """Run the local demonstration fixture through detection and correlation."""
     with DATASET_PATH.open("r", encoding="utf-8") as f:
         events = json.load(f)
     assert len(events) >= 5, "Public dataset must contain multiple event steps"

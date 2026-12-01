@@ -37,6 +37,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from uuid import UUID
 
 import networkx as nx  # type: ignore[import-untyped]
 
@@ -68,6 +69,38 @@ def process_or_session_key(alert: Alert, value: str) -> str:
     if boot:
         return json.dumps([host, boot, value], separators=(",", ":"))
     return f"{host}|{value}"
+
+
+def access_processes(alert: Alert) -> tuple[str, str] | None:
+    """Read source and target instance GUIDs from a retained Sysmon ProcessAccess record."""
+    raw = alert.raw_event
+    if not isinstance(raw, dict):
+        return None
+    winlog = raw.get("winlog", {})
+    if not isinstance(winlog, dict):
+        return None
+    channel = raw.get("Channel") or raw.get("winlog.channel") or winlog.get("channel")
+    if str(channel).casefold() != "microsoft-windows-sysmon/operational":
+        return None
+    event = raw.get("event")
+    code = (raw.get("EventID") or raw.get("event.code") or raw.get("winlog.event_id")
+            or winlog.get("event_id") or (event.get("code") if isinstance(event, dict) else None))
+    if str(code) != "10":
+        return None
+    fields = raw.get("winlog.event_data", winlog.get("event_data", {}))
+    if not isinstance(fields, dict):
+        return None
+    source = (raw.get("SourceProcessGUID") or raw.get("SourceProcessGuid")
+              or fields.get("SourceProcessGUID") or fields.get("SourceProcessGuid") or alert.process_guid)
+    target = (raw.get("TargetProcessGUID") or raw.get("TargetProcessGuid")
+              or fields.get("TargetProcessGUID") or fields.get("TargetProcessGuid"))
+    try:
+        src, dst = UUID(str(source)), UUID(str(target))
+        if not src.int or not dst.int or src == dst or (alert.process_guid and UUID(str(alert.process_guid)) != src):
+            return None
+    except ValueError:
+        return None
+    return str(source), str(target)
 
 
 class EntityResolver:
@@ -207,8 +240,12 @@ class EntityResolver:
                 entities.append(user_entity)
 
         # 3. Process entity (composite key to avoid GUID reuse)
-        if alert.process_guid:
-            composite_id = process_or_session_key(alert, alert.process_guid)
+        guid = alert.process_guid
+        if not guid:
+            access = access_processes(alert)
+            guid = access[0] if access else ""
+        if guid:
+            composite_id = process_or_session_key(alert, guid)
             entities.append(
                 Entity(
                     entity_type=EntityType.PROCESS,
@@ -216,7 +253,7 @@ class EntityResolver:
                     attributes={
                         "hostname": alert.hostname,
                         "boot_scoped": bool(alert.extra.get("boot_id")),
-                        "raw_guid": alert.process_guid,
+                        "raw_guid": guid,
                     },
                 )
             )

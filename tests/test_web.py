@@ -80,6 +80,8 @@ def test_metrics_page(client):
     html = resp.get_data(as_text=True)
     assert "Empirical Evaluation & MITRE ATT&CK Matrix" in html
     assert "Noise Reduction" in html
+    assert "Recorded Windows telemetry" in html
+    assert "5489 / 5489" in html
 
 
 def test_api_correlate_preset(client):

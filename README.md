@@ -131,6 +131,8 @@ python -m aegis.cli search-import --endpoint https://siem.example.org --index al
 
 The labeled benchmark contains eight synthetic alerts from three adjudicated cases with five expected evidence links. It includes overlapping administrative activity so that merging everything inside one time window has a measurable cost.
 
+AEGIS also replayed five independent OTRF Windows recordings. Linking a Sysmon access target to its next recorded access reduced false split pairs from 23 to five across 52 reviewed pairs. All 15 reviewed cross-episode pairs stayed separate. The five remaining splits come from a recording where the relationship is visible in process-creation telemetry. Open **Metrics** in the local app for the results by capture. [Results, reproduction commands and timed triage protocol](docs/recorded-evaluation.md)
+
 | Method | Cases produced | Incorrectly merged alert pairs | Incorrectly split alert pairs | Link precision | Link recall |
 |---|---:|---:|---:|---:|---:|
 | AEGIS | 4 | 0 | 3 | 100% | 80% |

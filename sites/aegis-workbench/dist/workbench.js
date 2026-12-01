@@ -398,7 +398,8 @@ async function start() {
     try{const r=await api('cases');if(!Array.isArray(r.incidents))throw new Error('Invalid response from the case store.');state.server=r.incidents;state.mode='engine';}
     catch(err){errors.push('Case store unavailable. '+err.message+' Browser storage is active.');}
   }
-  if(state.mode==='engine') document.querySelector('nav').append(link('Compare rule versions','/rule-comparison'));
+  if(state.mode==='engine') document.querySelector('nav').append(
+    link('Compare rule versions','/rule-comparison'), link('Metrics','/metrics'));
   document.querySelector('#mode').textContent=state.mode==='engine'?'Engine connected':'Browser workspace';
   document.querySelector('#storage-mode').textContent=state.mode==='engine'?'Local case store':'Saved on this device';
   window.addEventListener('hashchange',()=>{render();main.focus({preventScroll:true});window.scrollTo(0,0);});

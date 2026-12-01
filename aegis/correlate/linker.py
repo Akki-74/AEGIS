@@ -38,11 +38,13 @@ Every edge added by the linker carries:
 from __future__ import annotations
 
 import logging
+from itertools import groupby
 from typing import Any
+from uuid import UUID
 
 import networkx as nx  # type: ignore[import-untyped]
 
-from aegis.correlate.entity_resolution import EntityResolver, host_key, process_or_session_key, scoped_key
+from aegis.correlate.entity_resolution import EntityResolver, access_processes, host_key, process_or_session_key, scoped_key
 from aegis.correlate.schema import Alert, Entity, EntityType, EvidenceType, LinkEvidence
 
 logger = logging.getLogger(__name__)
@@ -73,11 +75,13 @@ class AlertLinker:
         user_activity_window_s: int = _DEFAULT_USER_ACTIVITY_WINDOW_S,
         min_confidence: float = 0.50,
         exclude_weak_contextual_from_merge: bool = True,
+        include_process_access_sequences: bool = True,
     ) -> None:
         self.lateral_movement_window_s = lateral_movement_window_s
         self.user_activity_window_s = user_activity_window_s
         self.min_confidence = min_confidence
         self.exclude_weak_contextual_from_merge = exclude_weak_contextual_from_merge
+        self.include_process_access_sequences = include_process_access_sequences
 
     # ── Public API ─────────────────────────────────────────────────
 
@@ -114,6 +118,8 @@ class AlertLinker:
         self._link_session_continuity(graph, sorted_alerts)
         self._link_lateral_movement(graph, sorted_alerts)
         self._link_user_activity(graph, sorted_alerts)
+        if self.include_process_access_sequences:
+            self._link_process_access(graph, sorted_alerts)
 
         logger.info(
             "Linker produced graph with %d nodes, %d edges",
@@ -123,6 +129,42 @@ class AlertLinker:
         return graph
 
     # ── Linking strategies ─────────────────────────────────────────
+
+    def _link_process_access(self, graph: nx.Graph, alerts: list[Alert]) -> None:
+        """Join an access to the target's next observed access within two seconds."""
+        next_source: dict[str, tuple[Alert, Entity]] = {}
+        ordered = sorted(alerts, key=lambda a: (a.timestamp, a.alert_id), reverse=True)
+        for _, simultaneous in groupby(ordered, key=lambda a: a.timestamp):
+            sources = {}
+            for alert in simultaneous:
+                access = access_processes(alert)
+                if not access or not alert.hostname:
+                    continue
+                src, dst = access
+                actor = Entity(EntityType.PROCESS, process_or_session_key(alert, alert.process_guid or src))
+                sources[process_or_session_key(alert, UUID(src).hex)] = (alert, actor)
+                following = next_source.get(process_or_session_key(alert, UUID(dst).hex))
+                if following is None:
+                    continue
+                later, target = following
+                seconds = (later.timestamp - alert.timestamp).total_seconds()
+                if seconds > 2:
+                    continue
+                # Only the two witnessed records justify this merge. Other records
+                # on this entity edge retain their original clustering behavior.
+                edge = graph.get_edge_data(actor, target, {})
+                cluster_ids = edge.get("cluster_ids")
+                if cluster_ids is None:
+                    cluster_ids = set(edge.get("alert_ids", ()))
+                self._add_link_edge(
+                    graph, actor, target, link_type="process_access_sequence",
+                    temporal_distance_seconds=seconds, confidence=0.80,
+                    evidence_type=EvidenceType.INFERRED_ASSOCIATION, is_direct_causal=False,
+                    evidence_summary=f"Sysmon access target {dst} acted as the source of the next recorded access {seconds:.3f}s later.",
+                    alert_ids={alert.alert_id, later.alert_id}, endpoints=(alert.alert_id, later.alert_id),
+                )
+                graph[actor][target]["cluster_ids"] = cluster_ids
+            next_source.update(sources)
 
     def _link_process_lineage(
         self,
@@ -447,6 +489,7 @@ class AlertLinker:
                 existing_types,
                 key=lambda lt: {
                     "process_lineage": 4,
+                    "process_access_sequence": 3.5,
                     "session_continuity": 3,
                     "lateral_movement": 2,
                     "user_activity": 1,

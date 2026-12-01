@@ -333,10 +333,13 @@ def create_app(
             benchmark = evaluate(root / "tests" / "fixtures")
         except FileNotFoundError:
             benchmark = None
+        recording_file = root / "docs" / "recording-results.json"
+        recordings = json.loads(recording_file.read_text(encoding="utf-8")) if recording_file.is_file() else None
         return render_template(
             "metrics.html",
             active_tab="metrics",
             benchmark=benchmark,
+            recordings=recordings,
             technique_map=all_techniques,
             total_rules=len(rules),
         )

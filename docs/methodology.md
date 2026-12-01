@@ -7,7 +7,7 @@ Modern Security Operations Centers (SOCs) face an existential scalability bottle
 **Core Research Question:**
 > *Can automated entity resolution and graph-based temporal linking of behavioral Sigma detections reduce raw alert volume by >70% while accelerating root-cause discovery and blast-radius assessment without requiring an external SIEM backend?*
 
-AEGIS answers this question affirmatively. By pairing **behavioral Sigma detection rules** (Direction 1) with **in-memory entity-graph incident correlation** (Direction 3), AEGIS converts noisy, disparate log events into unified, causal kill-chain incidents with automated triage scoring and interactive attack-graph visualizations.
+AEGIS tests this question by applying Sigma rules and clustering alerts into scored incidents. The fixture benchmark and recorded telemetry replay measure grouping quality. Measuring the effect on analyst time requires timed investigations.
 
 ---
 

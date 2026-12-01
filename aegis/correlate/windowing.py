@@ -177,13 +177,19 @@ class TemporalClusterer:
             if data.get("exclude_from_hard_clustering", False):
                 continue
             edge_alerts = sorted(
-                (alert_by_id[aid] for aid in data.get("alert_ids", ()) if aid in alert_by_id),
+                (alert_by_id[aid] for aid in data.get("cluster_ids", data.get("alert_ids", ())) if aid in alert_by_id),
                 key=lambda alert: (alert.timestamp, alert.alert_id),
             )
             for earlier, later in pairwise(edge_alerts):
                 self.last_candidate_count += 1
                 if (later.timestamp - earlier.timestamp).total_seconds() <= window_s:
                     ds.union(earlier.alert_id, later.alert_id)
+
+            for record in data.get("evidence_records", ()):
+                if record.get("link_type") == "process_access_sequence":
+                    a, b = record["source_alert_id"], record["target_alert_id"]
+                    if a in alert_by_id and b in alert_by_id and record["timestamp_delta_seconds"] <= window_s:
+                        ds.union(a, b)
 
         # Extract components and split on gaps and reboot boundaries
         raw_groups = ds.components()

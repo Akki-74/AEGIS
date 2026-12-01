@@ -1,0 +1,847 @@
+{
+  "upstream_revision": "d9d40ef123d2c87d5d3df28c96bcab4f0faccc87",
+  "target_technique": "T1003.001",
+  "rules": 13,
+  "rule_definitions_sha256": "2f0333a2224b5356611f5c002a367746c5b37fa6484ba0266a13ade539495420",
+  "window_minutes": 30,
+  "gap_minutes": 10,
+  "recordings": [
+    {
+      "recording": "cmd_lsass_memory_dumpert_syscalls",
+      "archive_sha256": "a28dbf708685a80edfb0b3d2a00c9bf196dd394fc1d61a933878841f4872a7ed",
+      "member": "cmd_lsass_memory_dumpert_syscalls_2020-10-1822561997.json",
+      "records": 118,
+      "evaluated": 95,
+      "excluded": {
+        "Missing offset-aware timestamp or Sysmon UtcTime": 23
+      },
+      "timestamp_fields": {
+        "UtcTime": 95
+      },
+      "matched_records": 4,
+      "alerts": 4,
+      "alerts_by_rule": {
+        "Suspicious Cross-Process Access with Write Permissions": 2,
+        "Suspicious LSASS Memory Access via Process Handle": 2
+      },
+      "target_technique_alerts": 2,
+      "cases": 1,
+      "case_members": [
+        [
+          [
+            51,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            53,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            68,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            73,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ]
+      ],
+      "without_access_sequences": {
+        "cases": 3,
+        "reviewed_pairs": {
+          "correct_together": 1,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 5,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 6,
+        "correct_separate": 0,
+        "false_merges": 0,
+        "false_splits": 0,
+        "unscored": 0
+      }
+    },
+    {
+      "recording": "psh_lsass_memory_dump_comsvcs",
+      "archive_sha256": "0af9e920220d746432f0972be83ad057629695540aecd68c15869d190786e1ae",
+      "member": "psh_lsass_memory_dump_comsvcs_2020-10-18T19500924.json",
+      "records": 184,
+      "evaluated": 148,
+      "excluded": {
+        "Missing offset-aware timestamp or Sysmon UtcTime": 36
+      },
+      "timestamp_fields": {
+        "UtcTime": 148
+      },
+      "matched_records": 4,
+      "alerts": 4,
+      "alerts_by_rule": {
+        "Suspicious Cross-Process Access with Write Permissions": 1,
+        "Suspicious LSASS Memory Access via Process Handle": 2,
+        "Suspicious Rundll32.exe Execution - LOLBin Abuse": 1
+      },
+      "target_technique_alerts": 2,
+      "cases": 1,
+      "case_members": [
+        [
+          [
+            74,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            76,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            106,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            107,
+            "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f"
+          ]
+        ]
+      ],
+      "without_access_sequences": {
+        "cases": 1,
+        "reviewed_pairs": {
+          "correct_together": 6,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 6,
+        "correct_separate": 0,
+        "false_merges": 0,
+        "false_splits": 0,
+        "unscored": 0
+      }
+    },
+    {
+      "recording": "rdp_interactive_taskmanager_lsass_dump",
+      "archive_sha256": "a7761e64c891162e949afebf367084a6dddd2f3dac7b91bce870fcf9f6206fba",
+      "member": "rdp_interactive_taskmanager_lsass_dump_2020-09-22043748.json",
+      "records": 5489,
+      "evaluated": 5489,
+      "excluded": {},
+      "timestamp_fields": {
+        "@timestamp": 801,
+        "UtcTime": 4688
+      },
+      "matched_records": 7,
+      "alerts": 7,
+      "alerts_by_rule": {
+        "Suspicious CreateRemoteThread Injection into System Processes": 1,
+        "Suspicious Cross-Process Access with Write Permissions": 3,
+        "Suspicious LSASS Memory Access via Process Handle": 3
+      },
+      "target_technique_alerts": 3,
+      "cases": 5,
+      "case_members": [
+        [
+          [
+            1130,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            1878,
+            "d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a"
+          ]
+        ],
+        [
+          [
+            3122,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            3989,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            4927,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            4937,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ],
+        [
+          [
+            4541,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ]
+      ],
+      "without_access_sequences": {
+        "cases": 5,
+        "reviewed_pairs": {
+          "correct_together": 3,
+          "correct_separate": 3,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 3,
+        "correct_separate": 3,
+        "false_merges": 0,
+        "false_splits": 0,
+        "unscored": 0
+      }
+    },
+    {
+      "recording": "empire_over_pth_patch_lsass",
+      "archive_sha256": "daee42bbd9f7c6265e5614ce468ec868a399ee03877456dd01ec34e3e06479e7",
+      "member": "empire_over_pth_patch_lsass_2020-09-21221336.json",
+      "records": 10271,
+      "evaluated": 10271,
+      "excluded": {},
+      "timestamp_fields": {
+        "UtcTime": 644,
+        "@timestamp": 9627
+      },
+      "matched_records": 4,
+      "alerts": 4,
+      "alerts_by_rule": {
+        "Suspicious Cross-Process Access with Write Permissions": 3,
+        "Suspicious LSASS Memory Access via Process Handle": 1
+      },
+      "target_technique_alerts": 1,
+      "cases": 3,
+      "case_members": [
+        [
+          [
+            497,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            5115,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ],
+        [
+          [
+            521,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            5192,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ]
+      ],
+      "without_access_sequences": {
+        "cases": 3,
+        "reviewed_pairs": {
+          "correct_together": 1,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 5,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 1,
+        "correct_separate": 0,
+        "false_merges": 0,
+        "false_splits": 5,
+        "unscored": 0
+      }
+    },
+    {
+      "recording": "metasploit_procdump_lsass_memory_dump",
+      "archive_sha256": "2b32f11b1465f49df8bb4040652b001e4bb8a92de6ae7e84c2977abe68273f04",
+      "member": "metasploit_procdump_lsass_memory_dump.json",
+      "records": 42482,
+      "evaluated": 42482,
+      "excluded": {},
+      "timestamp_fields": {
+        "TimeCreated": 4890,
+        "UtcTime": 37592
+      },
+      "matched_records": 114,
+      "alerts": 114,
+      "alerts_by_rule": {
+        "Suspicious Cross-Process Access with Write Permissions": 110,
+        "Suspicious LSASS Memory Access via Process Handle": 4
+      },
+      "target_technique_alerts": 4,
+      "cases": 43,
+      "case_members": [
+        [
+          [
+            1749,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            2903,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            5739,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            6375,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            6399,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            7241,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            8055,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            10108,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            10563,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            12579,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            12859,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            23273,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            23302,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            23337,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            23342,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            23352,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            23375,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            23380,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ],
+        [
+          [
+            12903,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            13268,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14965,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14994,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            13259,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14955,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14987,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            31364,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            32601,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            33729,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            33969,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            33980,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            34936,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            34959,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35112,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35163,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35199,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35234,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35375,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35378,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35388,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35436,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35561,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35623,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35757,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35900,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35965,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35985,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36073,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36194,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36217,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36282,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36302,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36326,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36332,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36347,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36413,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36433,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36457,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36463,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36478,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36524,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36551,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36571,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36595,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36601,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36616,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36681,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36725,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36746,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36819,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37038,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37784,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37804,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37829,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37835,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38286,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38356,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38446,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            35583,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35655,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            35777,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35807,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            35801,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            35920,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35950,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            35944,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36237,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36267,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36261,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36367,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36398,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38376,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36391,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36500,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36530,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36636,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36666,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36660,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36701,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36731,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36766,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36798,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36790,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36839,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36869,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            36863,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            37067,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            37484,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38306,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38400,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38405,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38466,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38500,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38495,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38543,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ]
+      ],
+      "without_access_sequences": {
+        "cases": 65,
+        "reviewed_pairs": {
+          "correct_together": 3,
+          "correct_separate": 12,
+          "false_merges": 0,
+          "false_splits": 13,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 16,
+        "correct_separate": 12,
+        "false_merges": 0,
+        "false_splits": 0,
+        "unscored": 0
+      }
+    }
+  ]
+}
