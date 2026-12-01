@@ -1,0 +1,40 @@
+title: Suspicious PowerShell Script Block Content
+id: 9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d
+level: medium
+tags:
+- attack.execution
+- attack.t1059.001
+logsource:
+  category: ps_script
+  product: windows
+detection:
+  selection_event:
+    EventID: 4104
+  selection_offensive_tools:
+    ScriptBlockText|contains:
+    - Invoke-Mimikatz
+    - Invoke-Shellcode
+    - Get-Keystrokes
+  selection_encoded_execution:
+    ScriptBlockText|contains:
+    - Invoke-Expression
+    - IEX
+  selection_download_cradles:
+    ScriptBlockText|contains:
+    - Net.WebClient
+    - DownloadString
+    - DownloadFile
+    - Invoke-WebRequest
+    - Start-BitsTransfer
+  selection_reflection:
+    ScriptBlockText|contains:
+    - System.Reflection.Assembly
+    - '[Convert]::FromBase64String'
+    - System.Runtime.InteropServices
+    - '[System.IO.MemoryStream]'
+  condition: selection_event and (selection_offensive_tools or selection_encoded_execution
+    or selection_download_cradles or selection_reflection) and not filter_help
+  filter_help:
+    ScriptBlockText:
+    - Get-Help Invoke-WebRequest
+    - Get-Help Invoke-Expression

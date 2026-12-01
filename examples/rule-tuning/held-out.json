@@ -1,0 +1,80 @@
+{
+  "target_rule_id": "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d",
+  "records": [
+    {
+      "label": "positive",
+      "event": {
+        "source_record_id": "eval-01",
+        "Computer": "SRV-LAB",
+        "TimeCreated": "2026-01-02T10:00:00Z",
+        "ProcessGuid": "eval-p0",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Invoke-Mimikatz"
+      }
+    },
+    {
+      "label": "context",
+      "event": {
+        "source_record_id": "eval-02",
+        "Computer": "SRV-LAB",
+        "TimeCreated": "2026-01-02T10:01:00Z",
+        "ProcessGuid": "eval-p1",
+        "EventID": 25,
+        "Channel": "Microsoft-Windows-Sysmon/Operational",
+        "Image": "C:\\Windows\\System32\\svchost.exe",
+        "Type": "Image is replaced",
+        "ProcessId": 4120,
+        "ParentProcessGuid": "eval-p0"
+      }
+    },
+    {
+      "label": "benign",
+      "event": {
+        "source_record_id": "eval-03",
+        "Computer": "SRV-LAB-OPS",
+        "TimeCreated": "2026-01-02T10:02:00Z",
+        "ProcessGuid": "eval-p2",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Get-Help Invoke-Expression"
+      }
+    },
+    {
+      "label": "benign",
+      "event": {
+        "source_record_id": "eval-04",
+        "Computer": "SRV-LAB-OPS",
+        "TimeCreated": "2026-01-02T10:03:00Z",
+        "ProcessGuid": "eval-p3",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Get-Service"
+      }
+    },
+    {
+      "label": "ambiguous",
+      "event": {
+        "source_record_id": "eval-05",
+        "Computer": "SRV-LAB-OPS",
+        "TimeCreated": "2026-01-02T10:04:00Z",
+        "ProcessGuid": "eval-p4",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "DownloadString"
+      }
+    },
+    {
+      "label": "benign",
+      "event": {
+        "source_record_id": "eval-06",
+        "Computer": "SRV-LAB-OPS",
+        "TimeCreated": "2026-01-02T10:05:00Z",
+        "ProcessGuid": "eval-p5",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Get-Help Invoke-WebRequest -Examples"
+      }
+    }
+  ]
+}

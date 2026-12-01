@@ -98,6 +98,28 @@ def rules() -> None:
     """Manage Sigma detection rules — compile, test, and validate."""
 
 
+@rules.command("compare")
+@click.option("--baseline", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--candidate", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--dataset", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path))
+@click.pass_context
+def rules_compare(ctx, baseline, candidate, dataset, output):
+    """Evaluate two Sigma rule versions against one labeled corpus."""
+    from aegis.eval.comparison import compare_rules, load_dataset
+
+    try:
+        result = compare_rules(baseline.read_text(encoding="utf-8-sig"), candidate.read_text(encoding="utf-8-sig"),
+                               load_dataset(dataset), _load_config(ctx))
+        report = json.dumps(result, indent=2)
+        if output:
+            output.write_text(report + "\n", encoding="utf8")
+        else:
+            click.echo(report)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 @rules.command("compile")
 @click.option(
     "--rules-dir", "-r",
@@ -733,6 +755,19 @@ def create_login(username: str, output: Path, password: str) -> None:
     except FileExistsError as exc:
         raise click.ClickException("Choose a new file. The selected file already exists.") from exc
     click.echo(f"Created {output}. Set AEGIS_USERS_FILE to its absolute path.")
+
+
+@main.command("changes")
+@click.option("--after", type=click.IntRange(0), default=0, help="Last consumed sequence.")
+def changes(after: int) -> None:
+    """Write committed investigation changes as JSON Lines for a local consumer."""
+    from aegis.workbench import CaseStore
+
+    store = CaseStore()
+    while events := store.changes(after):
+        for event in events:
+            click.echo(json.dumps(event))
+        after = events[-1]["sequence"]
 
 
 main.add_command(search_import)

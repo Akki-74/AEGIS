@@ -1,0 +1,68 @@
+{
+  "target_rule_id": "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d",
+  "records": [
+    {
+      "label": "positive",
+      "event": {
+        "source_record_id": "dev-01",
+        "Computer": "WS-LAB",
+        "TimeCreated": "2026-01-01T10:00:00Z",
+        "ProcessGuid": "dev-p0",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Invoke-Shellcode"
+      }
+    },
+    {
+      "label": "context",
+      "event": {
+        "source_record_id": "dev-02",
+        "Computer": "WS-LAB",
+        "TimeCreated": "2026-01-01T10:01:00Z",
+        "ProcessGuid": "dev-p1",
+        "EventID": 25,
+        "Channel": "Microsoft-Windows-Sysmon/Operational",
+        "Image": "C:\\Windows\\System32\\svchost.exe",
+        "Type": "Image is replaced",
+        "ProcessId": 4120,
+        "ParentProcessGuid": "dev-p0"
+      }
+    },
+    {
+      "label": "benign",
+      "event": {
+        "source_record_id": "dev-03",
+        "Computer": "WS-LAB-OPS",
+        "TimeCreated": "2026-01-01T10:02:00Z",
+        "ProcessGuid": "dev-p2",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Get-Help Invoke-WebRequest"
+      }
+    },
+    {
+      "label": "benign",
+      "event": {
+        "source_record_id": "dev-04",
+        "Computer": "WS-LAB-OPS",
+        "TimeCreated": "2026-01-01T10:03:00Z",
+        "ProcessGuid": "dev-p3",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Get-Process"
+      }
+    },
+    {
+      "label": "ambiguous",
+      "event": {
+        "source_record_id": "dev-05",
+        "Computer": "WS-LAB-OPS",
+        "TimeCreated": "2026-01-01T10:04:00Z",
+        "ProcessGuid": "dev-p4",
+        "EventID": 4104,
+        "Channel": "Microsoft-Windows-PowerShell/Operational",
+        "ScriptBlockText": "Invoke-WebRequest"
+      }
+    }
+  ]
+}

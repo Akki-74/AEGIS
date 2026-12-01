@@ -258,13 +258,36 @@ async function exportCase(b,redacted) {
     download(obj,redacted?'aegis-redacted-summary.json':'aegis-case.json');announce('Export ready.');
   }catch(err){announce(err.message);}
 }
+async function revisionView(bundle) {
+  const base='cases/'+encodeURIComponent(idOf(bundle));
+  let after=0;
+  const history=[];
+  while(true) {
+    const page=await api(base+'/revisions?after='+after);
+    history.push(...page.events);
+    if(page.events.length<100)break;
+    after=page.next_cursor;
+  }
+  const rows=history.reverse().map(event=>{
+    const d=event.delta;
+    return el('details',{class:'record'},el('summary',{},'Revision '+event.revision+' · '+human(event.kind)+' · '+moment(event.created_at,true)),
+      el('p',{},d.added_alert_ids.length+' alerts added, '+d.removed_alert_ids.length+' removed.'),
+      el('pre',{},JSON.stringify(d,null,2)),link('Download revision','/api/v1/'+base+'/export?revision='+event.revision,'linkbtn'));
+  });
+  const observations=list(bundle.incident.entity_context).map(o=>box('row-item',
+    el('strong',{},o.entity_id+' · '+o.attribute),el('p',{},o.value),el('small',{},o.source+' · '+moment(o.observed_at,true))));
+  return box('grid2',panel(head('Investigation revisions'),pad(...rows)),
+    panel(head('Entity context'),pad(...(observations.length?observations:[empty('No sourced observations recorded.')]))));
+}
 async function detail(id,tab,index,rev) {
   main.replaceChildren(el('p',{class:'loading'},'Loading case…'));
   const b=await getBundle(id);if(state.revision!==rev)return;
   const i=b.incident;
   const tabs={summary:'Summary',evidence:'Evidence map',timeline:'Timeline',notes:'Notes'};
+  if(isServerBundle(b))tabs.revisions='Revisions';
   const useTab=Object.hasOwn(tabs,tab)?tab:'summary';
-  const pane= useTab === 'evidence' ? evidence(b,index,n=>{location.hash=pathFor(i,'evidence')+'/'+n;}) : useTab === 'timeline'?timeline(b):useTab==='notes'?notes(b):summary(b);
+  const pane= useTab === 'revisions' ? await revisionView(b) : useTab === 'evidence' ? evidence(b,index,n=>{location.hash=pathFor(i,'evidence')+'/'+n;}) : useTab === 'timeline'?timeline(b):useTab==='notes'?notes(b):summary(b);
+  if(state.revision!==rev)return;
   const tabbar=el('div',{class:'tabs','aria-label':'Case sections'},...Object.entries(tabs).map(([key,label])=>el('a',{class:'case-tab'+(key===useTab?' active':''),href:pathFor(i,key),'aria-current':key===useTab?'page':null},label)));
   main.replaceChildren(link('← Incident queue','#cases','case-back'),lead(title(i),(sample(id)?'Synthetic sample · ':'')+i.incident_id),
     box('actions',btn('Export case',()=>exportCase(b,false)),btn('Export redacted summary',()=>exportCase(b,true))),tabbar,pane);
@@ -375,6 +398,7 @@ async function start() {
     try{const r=await api('cases');if(!Array.isArray(r.incidents))throw new Error('Invalid response from the case store.');state.server=r.incidents;state.mode='engine';}
     catch(err){errors.push('Case store unavailable. '+err.message+' Browser storage is active.');}
   }
+  if(state.mode==='engine') document.querySelector('nav').append(link('Compare rule versions','/rule-comparison'));
   document.querySelector('#mode').textContent=state.mode==='engine'?'Engine connected':'Browser workspace';
   document.querySelector('#storage-mode').textContent=state.mode==='engine'?'Local case store':'Saved on this device';
   window.addEventListener('hashchange',()=>{render();main.focus({preventScroll:true});window.scrollTo(0,0);});

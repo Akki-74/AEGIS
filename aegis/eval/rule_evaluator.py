@@ -9,7 +9,8 @@ for fast unit testing without requiring an external SIEM or Elasticsearch cluste
 
 from __future__ import annotations
 
-import re
+import ast
+from functools import lru_cache
 from typing import Any
 
 
@@ -43,6 +44,31 @@ def _match_field(event_val: Any, expected_val: Any, modifier: str | None = None)
     return str_val == str(expected_val).lower()
 
 
+@lru_cache(maxsize=256)
+def parse_condition(expression: str, names: tuple[str, ...]) -> ast.expr:
+    """Accept only named selections joined by boolean operators."""
+    try:
+        node = ast.parse(" ".join(expression.split()), mode="eval").body
+    except (SyntaxError, RecursionError) as exc:
+        raise ValueError("Invalid Sigma condition") from exc
+    for part in ast.walk(node):
+        if isinstance(part, ast.Name) and part.id not in names:
+            raise ValueError(f"Unknown selection {part.id}")
+        if not isinstance(part, (ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.Name, ast.Load)):
+            raise ValueError("Use named selections with and, or, not and parentheses")
+    return node
+
+
+def _matches_condition(node: ast.expr, values: dict[str, bool]) -> bool:
+    if isinstance(node, ast.Name):
+        return values[node.id]
+    if isinstance(node, ast.UnaryOp):
+        return not _matches_condition(node.operand, values)
+    assert isinstance(node, ast.BoolOp)
+    operands = (_matches_condition(value, values) for value in node.values)
+    return all(operands) if isinstance(node.op, ast.And) else any(operands)
+
+
 def evaluate_detection_block(detection_def: dict[str, Any], event: dict[str, Any]) -> bool:
     """Evaluate a Sigma detection block against a single event dict."""
     condition_expr = detection_def.get("condition", "")
@@ -72,31 +98,4 @@ def evaluate_detection_block(detection_def: dict[str, Any], event: dict[str, Any
 
         named_results[name] = block_matches
 
-    # Evaluate simple Sigma boolean condition expressions:
-    # e.g., "selection and not filter" or "selection_1 and selection_2 and not filter"
-    eval_env = {k: v for k, v in named_results.items()}
-
-    # Clean condition string to python boolean expression
-    cleaned_expr = condition_expr.strip()
-    # Replace identifiers with eval_env lookups
-    tokens = re.split(r"(\s+|\(|\)|\band\b|\bor\b|\bnot\b)", cleaned_expr)
-    py_tokens = []
-    for t in tokens:
-        stripped = t.strip()
-        if stripped in named_results:
-            py_tokens.append(f"eval_env['{stripped}']")
-        elif stripped in ("and", "or", "not", "(", ")"):
-            py_tokens.append(stripped)
-        elif not stripped:
-            py_tokens.append(t)
-        else:
-            py_tokens.append(f"eval_env.get('{stripped}', False)")
-
-    py_expr = "".join(py_tokens)
-    try:
-        return bool(eval(py_expr, {"__builtins__": None, "eval_env": eval_env}))
-    except Exception:
-        # Fallback heuristic: selection is true and all filters are false
-        selections = [v for k, v in named_results.items() if not k.startswith("filter")]
-        filters = [v for k, v in named_results.items() if k.startswith("filter")]
-        return all(selections) and not any(filters)
+    return _matches_condition(parse_condition(condition_expr, tuple(named_results)), named_results)

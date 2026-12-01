@@ -64,7 +64,7 @@ def _text(value: Any, field: str) -> str:
     return str(value).strip()
 
 
-def _load_rules() -> list[tuple[dict[str, Any], str]]:
+def load_rules() -> list[tuple[dict[str, Any], str]]:
     rules = []
     for path in sorted(RULES.rglob("*.yml")):
         content = path.read_bytes()
@@ -112,14 +112,15 @@ def _channel_matches(rule: dict[str, Any], event: dict[str, Any]) -> bool:
 
 def normalize_records(
     records: Iterable[Any], *, source: str = "file", environment: str = "default",
-    input_kind: str = "alerts",
+    input_kind: str = "alerts", rules: list[tuple[dict[str, Any], str]] | None = None,
 ) -> tuple[list[Alert], list[dict[str, Any]]]:
     """Normalize a batch and report rejected records by one-based position."""
     if input_kind not in {"alerts", "events"}:
         raise ValueError("input_kind must be alerts or events")
     if not isinstance(source, str) or not source.strip() or not isinstance(environment, str) or not environment.strip():
         raise ValueError("Source and environment must be nonempty strings")
-    rules = _load_rules() if input_kind == "events" else []
+    if rules is None:
+        rules = load_rules() if input_kind == "events" else []
     alerts: dict[str, Alert] = {}
     rejected = []
     for number, record in enumerate(records, 1):

@@ -66,7 +66,7 @@ flowchart LR
 - **Detection.** In event mode, AEGIS evaluates the supported Sigma detection logic against Windows records. The 13 bundled rules cover behaviors including suspicious PowerShell execution, credential access, process tampering, and network logons. Alert mode accepts detections already produced upstream. [Rule library](rules) · [Positive and negative fixtures](tests/fixtures/rules)
 - **Identity and evidence.** Process and logon identifiers are scoped using environment, asset, and boot information when supplied. The linker records the source alerts, reason, time difference, and relationship type. Missing identity fields and inferred associations matter when interpreting the graph. [Correlation implementation](aegis/correlate)
 - **Grouping and priority.** The clusterer joins related alerts inside a configurable time window and splits groups across inactivity gaps. Defaults are 30 minutes and 10 minutes respectively. Kill-chain progression, technique diversity, privilege indicators, and asset criticality contribute to the score. The workbench exposes their contributions for review.
-- **Case history.** Each local replay records a new run. Identical snapshots resolve to the same case. Changes to the evidence or scoring can produce a new snapshot. Recommended response playbooks produce reviewable plans and recovery guidance. [Playbooks](aegis/playbooks)
+- **Case history.** Each local replay records a run and correlates evidence across imports in the same environment and policy. Open **Revisions** on a saved case to inspect the changes and download earlier evidence snapshots. Notes stay attached to the investigation. Recommended response playbooks produce reviewable plans and recovery guidance. [Playbooks](aegis/playbooks)
 
 ## Work from the command line
 
@@ -86,6 +86,20 @@ python -m aegis.cli rules compile --rules-dir rules --backend elasticsearch
 ```
 
 Use `python -m aegis.cli --help` to discover graph, evaluation, and session commands. Correlation and scoring settings can also be supplied through the [example YAML configuration](config.yaml.example).
+
+## Compare two versions of a detection rule
+
+Open **Compare rule versions** in the local workbench or visit [/rule-comparison](http://127.0.0.1:5000/rule-comparison). The page starts with the PowerShell script-block rule, an editable candidate, and a synthetic development corpus. Run the comparison, expand a changed record, and inspect the retained process-lineage relationship under **Evidence changes**. Switch to the held-out corpus to see whether the improvement generalizes. An exported comparison case can be opened with **Import data** in the investigation workbench.
+
+```bash
+python -m aegis.cli rules compare --baseline rules/execution/suspicious_powershell_scriptblock.yml --candidate examples/rule-tuning/candidate.yml --dataset examples/rule-tuning/development.json --output comparison.json
+```
+
+The candidate suppresses two exact help-only commands. In development, the false-positive count falls from one to zero. In the held-out set it falls from two to one: a different help query still fires. Both runs retain the labeled positive and its lineage to an independently detected Sysmon event. These small corpora demonstrate the workflow and its limitations. [Example rules and datasets](examples/rule-tuning)
+
+To bring your own corpus, use a JSON object containing `target_rule_id` and a `records` array. Each row has a `label` and an `event` with a unique `source_record_id`. Label expected target-rule matches `positive` and ordinary activity `benign`. Use `ambiguous` for unresolved events and `context` for related activity detected by other rules. All four labels enter correlation. Only positive and benign rows enter the confusion matrix.
+
+The CLI and `POST /api/v1/rules/compare` share one comparison engine. The API takes `rule_id`, `candidate` (YAML text), and `dataset` (a labeled object, `development`, or `held-out`). The JSON report includes decisions keyed by source record ID, both sets of case bundles, and added, removed, or retained evidence with source references. The comparison holds the other bundled rules and correlation settings fixed. It runs in memory and leaves the rule library and saved cases untouched. Version comparison supports the local evaluator's Windows field selections, literal alternatives, contains/startswith/endswith modifiers, and named boolean conditions.
 
 ## Connect another system
 
@@ -122,7 +136,7 @@ The labeled benchmark contains eight synthetic alerts from three adjudicated cas
 | AEGIS | 4 | 0 | 3 | 100% | 80% |
 | Time-only baseline | 1 | 20 | 0 | 17.9% | 100% |
 
-AEGIS kept unrelated activity separate on this fixture and missed one expected link. The small labeled corpus measures a specific regression scenario. Broader claims about field accuracy or analyst time savings require additional datasets and timed investigations. Each search import also correlates its batch independently, so a relationship spanning two batches can be missed. [Methodology](docs/methodology.md) · [Ground truth](tests/fixtures/benchmark/v1/truth.json)
+AEGIS kept unrelated activity separate on this fixture and missed one expected link. The small labeled corpus measures a specific regression scenario. Broader claims about field accuracy or analyst time savings require additional datasets and timed investigations. Local search imports correlate across batches. The SQLite service currently rebuilds a correlation scope from its retained alerts, so import cost grows with that scope. [Methodology](docs/methodology.md) · [Ground truth](tests/fixtures/benchmark/v1/truth.json)
 
 ```bash
 python -m aegis.eval.benchmark --format markdown
@@ -152,7 +166,7 @@ After editing code shared with the browser, run `python scripts/build_browser_en
 
 ## Future integration work
 
-A useful next milestone is a live Windows lab pilot with a labeled investigation. Feed one endpoint through the search connector, restart from a saved checkpoint, and verify the case against the original records. Subsequent work can use that pilot to evaluate cross-batch case updates, network or cloud identity enrichment, and a ticketing adapter that consumes versioned case exports.
+A useful next milestone is a live Windows lab pilot with a labeled investigation. Feed one endpoint through the search connector, restart from a saved checkpoint, and verify the case against the original records. Subsequent work can use that pilot to evaluate high-volume incremental processing, network or cloud identity enrichment, and a ticketing adapter that consumes versioned case exports.
 
 ## License
 

@@ -43,7 +43,7 @@ Use an append-only source with a sortable ingestion timestamp and a globally uni
 aegis search-import --endpoint https://siem.example.org --index alerts-read --checkpoint reports/lab-search.sqlite3 --environment lab --input-kind alerts
 ```
 
-Configure a read-only credential in `AEGIS_SEARCH_API_KEY` or `AEGIS_SEARCH_BEARER_TOKEN`. HTTPS certificate validation is enabled. Use `--ca-file` for a private certificate authority. The connector sends searches to the configured index, refuses redirects, and retries transient connection errors, rate limits and temporary service failures. Use `--page-size` to control response size and `--limit` to cap records per replay. Each invocation correlates its batch independently.
+Configure a read-only credential in `AEGIS_SEARCH_API_KEY` or `AEGIS_SEARCH_BEARER_TOKEN`. HTTPS certificate validation is enabled. Use `--ca-file` for a private certificate authority. The connector sends searches to the configured index, refuses redirects, and retries transient connection errors, rate limits and temporary service failures. Use `--page-size` to control response size and `--limit` to cap records per replay. Each invocation reconciles its alerts with retained evidence in the same environment and correlation/scoring policy.
 
 Use a dedicated checkpoint per destination database, environment and input mode. The connector saves its last sort position only after the replay succeeds with zero rejected records. A partially rejected replay retains the accepted cases and reports records to correct. Re-running an interrupted import reads again from the previous checkpoint. Concurrent acknowledgements cannot move a cursor backwards. Preserve the checkpoint alongside the case database when backing up a deployment.
 
@@ -61,4 +61,36 @@ Use the same authenticated origin as the workbench. The default workstation conf
 | `GET /api/v1/cases/<id>/export` | Download the portable bundle. Add `?redact=1` to export a summary of severity, score, counts, and recognized technique IDs. |
 | `GET /api/v1/audit` | Read the 500 most recent replay, note, plan preview, and export actions. |
 
-A full bundle can be opened in the private Site through **Import data**. A ticketing or case-management adapter can store the case ID and consume either export. Case identity describes an immutable snapshot, so changes to evidence or scoring can produce a new case. An identical replay creates a new run and refers back to the same cases and analyst notes. Configure the same `AEGIS_DB` path when invoking CLI and web processes from different directories.
+A full bundle can be opened in the private Site through **Import data**. A ticketing or case-management adapter can store the case ID and consume either export. A local investigation has a durable ID and a numbered sequence of immutable evidence snapshots. An identical replay creates a new run and refers back to the same cases and analyst notes. Configure the same `AEGIS_DB` path when invoking CLI and web processes from different directories.
+
+## Local investigation revisions
+
+Files, API replays, and the search connector share one SQLite transaction for case changes, replay membership, revision snapshots, and feed entries. Use distinct environment names for unrelated laboratories or investigations that must stay separate. Source names distinguish alert origins within an environment, allowing an investigation to link evidence from different sources. Correlation and scoring settings partition the replay history. Choosing another policy starts a separate set of investigations.
+
+The local engine reprocesses all retained alerts in the matching scope. It accepts late records across restarts and has no event-age cutoff. This favors batch-equivalent results for a workstation-sized dataset. Processing cost and snapshot storage grow with the retained evidence. An incoming record that conflicts with a stored alert ID fails the transaction. An identical retry records a run and emits zero evidence changes.
+
+When evidence joins two investigations, the oldest assigned investigation receives the combined case and notes. The other URLs resolve to the surviving case. Historical exports still use their original IDs and revision numbers. If evidence splits a case, its largest overlapping component keeps its ID and notes. Snapshots in a historical export contain the notes recorded at revision creation. A current export includes subsequent notes. Analyst note additions appear in the audit log.
+
+| Operation | Contract |
+|---|---|
+| `GET /api/v1/cases/<id>/revisions?after=0` | Ordered revision events for one case, up to 100 per request. |
+| `GET /api/v1/cases/<id>/export?revision=1` | Portable bundle frozen at revision 1. Add `&redact=1` for a summary. |
+| `GET /api/v1/changes?after=0` | Versioned local change feed. Use the returned `next_cursor` on the next request. |
+| `POST /api/v1/cases/<id>/context` | Attach an observation to a graph node. Reposting the same observation is idempotent. |
+| `GET /api/v1/replays/<run_id>` | Includes `case_revisions` mapping returned case IDs to their revisions during that run. |
+
+An inventory adapter can post the following JSON, replacing the example node ID with an actual `graph.nodes[].data.id` from the case. Context is a sourced annotation. It does not change the evidence-derived score. Different observations are retained with their observation times. The local **Revisions** tab displays their provenance.
+
+```json
+{"entity_id":"host:lab01","attribute":"asset_owner","value":"Infrastructure","source":"inventory.csv","observed_at":"2026-12-01T08:00:00Z"}
+```
+
+### Consume changes without an external system
+
+```bash
+python -m aegis.cli changes --after 0 > case-changes.jsonl
+```
+
+Each line contains a database-local `sequence`, `case_id`, `revision`, change kind, and delta. The delta identifies added or removed alert IDs and added, removed, or changed relationships. Context events include the observation. Merge events identify the surviving case. Consumers can fetch the exact evidence using the event's case ID and revision. Persist the highest processed sequence after applying each event and pass it as `--after` on the next run. A consumer retrying a delivery can deduplicate by case ID and revision within that database.
+
+The browser-only Site supports portable case bundles and isolated replay. Continuous reconciliation, enrichment writes, and the cursor feed run in the local SQLite service.

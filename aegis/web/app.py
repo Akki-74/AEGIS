@@ -234,6 +234,28 @@ def create_app(
             fixtures=fixtures,
         )
 
+    @app.get("/rule-comparison")
+    def rule_comparison():
+        from aegis.eval.comparison import EXAMPLES
+        return render_template("comparison.html", rules=_get_rules(), active_tab="comparison",
+                               candidate=(EXAMPLES / "candidate.yml").read_text(encoding="utf8"))
+
+    @app.post("/api/v1/rules/compare")
+    def compare_versions():
+        from aegis.eval.comparison import EXAMPLES, compare_rules, load_dataset
+        payload = request.get_json()
+        selected = next((r for r in _get_rules() if r["id"] == payload.get("rule_id")), None)
+        if selected is None:
+            return jsonify(error="Select a baseline rule from the library"), 400
+        dataset = payload.get("dataset")
+        try:
+            if isinstance(dataset, str) and dataset in {"development", "held-out"}:
+                dataset = load_dataset(EXAMPLES / (dataset + ".json"))
+            return jsonify(compare_rules(selected["raw_yaml"], payload.get("candidate"), dataset,
+                                         app.config["AEGIS_CONFIG"]))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
     @app.route("/rules")
     def rules_page():
         rules = _get_rules()

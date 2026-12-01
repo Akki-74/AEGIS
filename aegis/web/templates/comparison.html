@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Rule comparison{% endblock %}
+{% block page_title %}Compare rule versions{% endblock %}
+{% block head %}
+<style>
+.tuning { max-width: 1200px; margin:auto; }
+.tuning section { margin-bottom:1.25rem; padding:1.2rem; }
+.tuning h2,.tuning h3 { margin:.4rem 0 .8rem; }
+.tuning label { display:grid; gap:.4rem; font-weight:600; }
+.tuning .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:1rem; margin-bottom:1rem; }
+.tuning textarea,.tuning select,.tuning input { width:100%; padding:.6rem; color:inherit; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:5px; }
+.tuning textarea,.tuning pre { font:0.82rem/1.5 monospace; }
+.tuning textarea { height:18rem; resize:vertical; }
+.tuning details { border-top:1px solid var(--border-subtle); padding:.65rem 0; }
+.tuning summary { cursor:pointer; }
+.tuning pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; }
+.tuning table { border-collapse:collapse; width:100%; }
+.tuning td,.tuning th { text-align:left; padding:.5rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="tuning">
+<form id="comparison" class="card" style="padding:1.2rem">
+  <div class="pair">
+    <label>Baseline rule<select id="rule">{% for r in rules %}<option value="{{ r.id }}" {% if r.rel_path.endswith('suspicious_powershell_scriptblock.yml') %}selected{% endif %}>{{ r.title }}</option>{% endfor %}</select></label>
+    <label>Labeled corpus<select id="corpus"><option value="development">PowerShell · development</option><option value="held-out">PowerShell · held-out</option><option value="file">Upload labeled JSON</option></select></label>
+  </div>
+  <label id="upload" hidden>Corpus file<input type="file" accept=".json" id="file"></label>
+  <div class="pair"><label>Current YAML<textarea readonly id="baseline"></textarea></label><label>Candidate YAML<textarea id="candidate" required spellcheck="false">{{ candidate }}</textarea></label></div>
+  <button class="btn btn-primary" id="submit">Compare versions</button>
+  <span id="message" role="status"></span>
+</form>
+<div id="results"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const rules = {{ rules|tojson }};
+  const $ = id => document.getElementById(id);
+  const node = (tag, text) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; return n; };
+  function section(title) {
+    const n=node('section'); n.className='card'; n.append(node('h2',title)); $('results').append(n); return n;
+  }
+  function fold(parent,title) {
+    const n=node('details'); n.append(node('summary',title)); parent.append(n); return n;
+  }
+  function showRecords(parent, ids, records) {
+    for(const id of ids) fold(parent,id+' · '+records[id].label).append(node('pre',JSON.stringify(records[id].event,null,2)));
+  }
+  function download(name,data) {
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const a=node('a'); a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function show(report) {
+    const metrics=section('Detection results');
+    const table=node('table'), labels=['Version','True positives','False positives','True negatives','Misses'];
+    const header=node('tr'); for(const field of labels)header.append(node('th',field)); table.append(header);
+    for(const [version,stats] of Object.entries(report.metrics)){
+      const row=node('tr'); for(const val of [version,stats.tp,stats.fp,stats.tn,stats.fn])row.append(node('td',val)); table.append(row);
+    }
+    metrics.append(table,node('p','Only positive and benign labels contribute to these counts.'));
+    const save=node('button','Download comparison JSON'); save.className='btn btn-secondary'; save.onclick=()=>download('aegis-rule-comparison.json',report); metrics.append(save);
+    const rows=section('Record decisions');
+    for(const [change,label] of Object.entries({new_match:'Newly matched',lost_match:'No longer matched',still_matched:'Matched by both',still_unmatched:'Unmatched by both'})){
+      const ids=Object.keys(report.records).filter(id=>report.records[id].change===change);
+      const group=fold(rows,label+' · '+ids.length); showRecords(group,ids,report.records);
+    }
+    const impact=section('Incident impact');
+    for(const version of ['baseline','candidate']){
+      const cases=report.cases[version], group=fold(impact,version+' · '+cases.length+' cases');
+      for(const bundle of cases){
+        const c=bundle.incident;
+        const item=fold(group,c.severity+' · '+bundle.record_ids.join(', '));
+        item.append(node('p','Score '+c.score+' · '+c.hosts.join(', ')));
+        showRecords(item,bundle.record_ids,report.records);
+        const relations=fold(item,'Inspect case evidence');
+        const refs=new Map(c.alerts.map(alert=>[alert.alert_id,alert.extra.source_record_id]));
+        for(const edge of bundle.graph.edges){
+          const d=edge.data;
+          const proof=fold(relations,d.link_type+' · '+d.source+' ↔ '+d.target);
+          for(const record of d.evidence_records){
+            proof.append(node('p',record.reason));
+            showRecords(proof,[...new Set(record.alert_ids.map(id=>refs.get(id)))],report.records);
+          }
+        }
+        const saveCase=node('button','Export investigation bundle'); saveCase.className='btn btn-secondary';
+        saveCase.onclick=()=>download('aegis-'+version+'-'+c.incident_id+'.json',bundle); item.append(saveCase);
+      }
+    }
+    const links=section('Evidence changes');
+    for(const kind of ['added','removed','retained']){
+      const entries=report.links[kind],group=fold(links,kind+' · '+entries.length);
+      for(const edge of entries){
+        const item=fold(group,edge.type+' · '+edge.source+' ↔ '+edge.target);
+        showRecords(item,edge.records,report.records);
+      }
+    }
+  }
+  const baseline=()=>rules.find(r=>r.id===$('rule').value).raw_yaml;
+  $('baseline').value=baseline();
+  const setUpload=()=>{$('upload').style.display=$('corpus').value==='file'?'grid':'none';};
+  setUpload();
+  $('corpus').onchange=setUpload;
+  $('rule').onchange=()=>{$('baseline').value=baseline(); $('candidate').value=baseline(); $('corpus').value='file'; setUpload();};
+  $('comparison').onsubmit=async e=>{
+    e.preventDefault(); $('submit').disabled=true; $('results').replaceChildren(); $('message').textContent='Replaying both versions…';
+    try {
+      let dataset=$('corpus').value;
+      if(dataset==='file'){
+        const f=$('file').files[0]; if(!f || f.size>4*1024*1024) throw Error('Choose a labeled JSON file under 4 MiB.');
+        dataset=JSON.parse(await f.text());
+      }
+      const res=await fetch('/api/v1/rules/compare',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({rule_id:$('rule').value,candidate:$('candidate').value,dataset})});
+      if(!res.ok){const reason=await res.json().catch(()=>({})); throw Error(reason.error || 'Comparison failed ('+res.status+')');}
+      show(await res.json()); $('message').textContent='Comparison complete.';
+    }catch(err){$('message').textContent=err.message;}finally{$('submit').disabled=false;}
+  };
+})();
+</script>
+{% endblock %}
+
