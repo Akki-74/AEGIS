@@ -15,5 +15,10 @@
   "metasploit_procdump_lsass_memory_dump": [
     {"lines": [23273, 23302, 23337, 23342, 23352, 23375], "basis": "The ProcDump and ProcDump64 instances appear as targets or actors in the same dump episode. The console on lines 23302 and 23352 references those exact instances."},
     {"lines": [6375, 6399], "basis": "Two access events share one Edge source process and reference its identity helpers. This is a distinct browser process episode."}
+  ],
+  "metasploit_comsvcs_lsass_memory_dump": [
+    {"lines": [3409, 3421], "basis": "The same Edge process accesses two browser identity helpers."},
+    {"lines": [4039, 4074, 18498], "basis": "The same SearchIndexer instance accesses its protocol and filter hosts."},
+    {"lines": [9276, 9304, 9335, 9345], "basis": "These records reference the same shell instance and its console and system inventory child. Their GUIDs are distinct from the browser and search process episodes."}
   ]
 }

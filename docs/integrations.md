@@ -35,7 +35,16 @@ In `events` mode the local evaluator runs the repository's bundled Windows rules
 
 The resolver scopes entities to their environment. For process and logon identifiers it uses the supplied stable asset and boot identifiers when available. Entity metadata records hostname and boot fallbacks, so an analyst can inspect the identity assumptions. IP associations remain contextual evidence.
 
+### Process creation evidence
+
+In `events` mode, send Sysmon Event ID 1 on the `Microsoft-Windows-Sysmon/Operational` channel with an offset-qualified timestamp, endpoint identity, `ProcessGuid`, `ParentProcessGuid`, `Image` and `ParentImage`. Both GUIDs must identify distinct, nonzero process instances. Winlogbeat event data and ECS process and parent entity IDs are also supported. Supply `source_record_id` for traceability and `boot_id` and `asset_id` when the collector has them. The workbench retains the creation time, scope, parent and child instances and image paths, source and source record ID.
+
+The graph shows up to four observed ancestor hops. To support grouping, the immediate parent must also act in another alert and both alerts must occur within 30 seconds of the observed birth. Child activity can precede the creation timestamp by up to one second to accommodate event ordering. Shared system parents, parents with unknown image names, and parents known to predate the child by more than the correlation window supply context only. Conflicting birth identities are excluded. The graph records the supporting creation and the IDs of the alerts involved.
+
+SQLite replay retains creations across imports in the same investigation scope. They can arrive before or after the alerts and can update a case revision. Repeating an identical observation is idempotent. Reusing a source record ID with different creation data rolls back the import. The standalone browser evaluates the evidence present in each imported batch. Replay the original events to populate context for historical non-firing records discarded by earlier releases. [Three-event example](../examples/replay/process-tree.json)
+
 ## Read-only Elasticsearch and OpenSearch imports
+
 
 Use an append-only source with a sortable ingestion timestamp and a globally unique keyword tie-breaker with doc values. The default fields are `event.ingested` and `event.id`. Map and populate both fields before importing. The checkpoint follows ingestion order so delayed source event times can retain their historical timestamps. Documents inserted behind the committed sort position require a fresh replay with a separate checkpoint. Mutable indices require a snapshot or export for reproducible results. [Elasticsearch pagination](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results) · [OpenSearch pagination](https://docs.opensearch.org/latest/search-plugins/searching-data/paginate/)
 
@@ -67,7 +76,7 @@ A full bundle can be opened in the private Site through **Import data**. A ticke
 
 Files, API replays, and the search connector share one SQLite transaction for case changes, replay membership, revision snapshots, and feed entries. Use distinct environment names for unrelated laboratories or investigations that must stay separate. Source names distinguish alert origins within an environment, allowing an investigation to link evidence from different sources. Correlation and scoring settings partition the replay history. Choosing another policy starts a separate set of investigations.
 
-The local engine reprocesses all retained alerts in the matching scope. It accepts late records across restarts and has no event-age cutoff. This favors batch-equivalent results for a workstation-sized dataset. Processing cost and snapshot storage grow with the retained evidence. An incoming record that conflicts with a stored alert ID fails the transaction. An identical retry records a run and emits zero evidence changes.
+The local engine indexes resolved entities, process host identities and alert IDs per scope. A batch with entirely new keys can be correlated on its own. Overlapping keys, including creations on previously indexed hosts, and the first replay of a pre-index database trigger a full scope rebuild. Late records remain eligible across restarts. The replay response reports the strategy and alert count passed to correlation. An incoming record that conflicts with a stored alert ID fails the transaction. An identical retry records a run and emits zero evidence changes. [Pilot and scale benchmark](pilot.md)
 
 When evidence joins two investigations, the oldest assigned investigation receives the combined case and notes. The other URLs resolve to the surviving case. Historical exports still use their original IDs and revision numbers. If evidence splits a case, its largest overlapping component keeps its ID and notes. Snapshots in a historical export contain the notes recorded at revision creation. A current export includes subsequent notes. Analyst note additions appear in the audit log.
 

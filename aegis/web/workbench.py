@@ -6,7 +6,6 @@ import json
 import os
 import time
 from dataclasses import replace
-from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -157,16 +156,9 @@ def register_workbench(app: Flask, root: Path, store: CaseStore) -> None:
     @app.post("/api/v1/cases/<cid>/context")
     def enrich_case(cid):
         data = request.get_json()
-        keys = ("entity_id", "source", "observed_at", "attribute", "value")
-        if not all(isinstance(data.get(k), str) and 0 < len(data[k].strip()) <= 1024 for k in keys):
-            return jsonify(error="Supply entity_id, source, observed_at, attribute, and value as strings."), 400
-        observation = {k: data[k].strip() for k in keys}
+        from aegis.integrations import observation
         try:
-            timestamp = datetime.fromisoformat(observation["observed_at"])
-            if timestamp.utcoffset() is None:
-                raise ValueError("Observation time requires a UTC offset")
-            observation["observed_at"] = timestamp.astimezone(timezone.utc).isoformat()
-            revision = store.enrich(cid, observation, g.actor)
+            revision = store.enrich(cid, observation(data), g.actor)
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(revision=revision) if revision else (jsonify(error="Unknown case"), 404)

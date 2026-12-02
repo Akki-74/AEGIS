@@ -1,37 +1,38 @@
 # Recorded Windows telemetry evaluation
 
-AEGIS replayed five Windows captures from Open Threat Research. The Dumpert recording motivated a change to how the engine links Sysmon process access events. The Empire and ProcDump captures were reserved for checking that change. The same 13 detection rules ran on all five captures. [Atomic recordings](https://github.com/OTRF/Security-Datasets/tree/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/credential_access/host) · [ProcDump recording](https://github.com/OTRF/Security-Datasets/tree/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/compound/LSASS_campaign_02) · [Machine-readable replay](recording-results.json)
+AEGIS replayed six Windows captures from Open Threat Research. The Empire recording motivated the use of process-creation records in correlation. Campaign 03 supplied a fresh test. The same 13 rules generated the same 245 alerts in both passes. [Atomic recordings](https://github.com/OTRF/Security-Datasets/tree/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/credential_access/host) · [Campaign 02](https://github.com/OTRF/Security-Datasets/tree/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/compound/LSASS_campaign_02) · [Campaign 03](https://github.com/OTRF/Security-Datasets/tree/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/compound/LSASS_campaign_03) · [Machine-readable results](recording-results.json)
 
-| Capture | Input events | Evaluated | LSASS rule alerts | All alerts | Cases before → after | False merge pairs before → after | False split pairs before → after |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Dumpert | 118 | 95 | 2 | 4 | 3 → 1 | 0 → 0 | 5 → 0 |
-| PowerShell / COM+ services | 184 | 148 | 2 | 4 | 1 → 1 | 0 → 0 | 0 → 0 |
-| RDP / Task Manager | 5,489 | 5,489 | 3 | 7 | 5 → 5 | 0 → 0 | 0 → 0 |
-| Empire | 10,271 | 10,271 | 1 | 4 | 3 → 3 | 0 → 0 | 5 → 5 |
-| ProcDump | 42,482 | 42,482 | 4 | 114 | 65 → 43 | 0 → 0 | 13 → 0 |
+| Capture | Evaluated / input events | Supporting creations | Alerts | Cases before → after | False merge pairs before → after | False split pairs before → after |
+|---|---:|---:|---:|---:|---:|---:|
+| Dumpert | 95 / 118 | 1 | 4 | 1 → 1 | 0 → 0 | 0 → 0 |
+| PowerShell / COM+ services | 148 / 184 | 1 | 4 | 1 → 1 | 0 → 0 | 0 → 0 |
+| RDP / Task Manager | 5,489 / 5,489 | 17 | 7 | 5 → 5 | 0 → 0 | 0 → 0 |
+| Empire | 10,271 / 10,271 | 5 | 4 | 3 → 1 | 0 → 0 | 5 → 0 |
+| ProcDump, Campaign 02 | 42,482 / 42,482 | 138 | 114 | 43 → 16 | 0 → 0 | 0 → 0 |
+| COM+ services, Campaign 03 | 41,954 / 41,954 | 127 | 112 | 36 → 14 | 0 → 0 | 5 → 0 |
 
 ## Reproduce the run
 
-From an installed checkout, use the first command to download and verify the archives. The second replays the cached copies offline. The local web app shows the saved result at `/metrics`. Each capture runs twice on identical alerts. One pass enables process access sequences and the other disables them. Both passes use a separate scope per capture, a 30-minute window and a 10-minute inactivity gap.
+From an installed checkout, the first command downloads the pinned archives and verifies their SHA-256 digests. The second replays the cache offline. Open `/metrics` in the local web app to see the saved comparison.
 
 ```sh
 python -m aegis.eval.recordings --download --output reports/recording-results.json
 python -m aegis.eval.recordings --output reports/recording-results.json
 ```
 
-Each archive is pinned by revision and SHA-256. The report includes a digest of the parsed rule definitions, counts by rule, and the rule ID and one-based archive line number for each alert in each case. Raw telemetry stays in the local cache. The evaluation uses the same detection and correlation functions as the local workbench.
+Each capture runs in its own scope with a 30-minute window and a 10-minute inactivity gap. Both passes enable process access sequences. Only the after column includes supporting process creations. A third pass preserves the earlier baseline with both features disabled. The evaluator checks that the before and after passes contain identical alert memberships when flattened across cases. The report records the rule digest, counts per rule, archive member names, rule IDs and one-based source line numbers.
 
-The adapter uses the endpoint's `Hostname` and prefers Sysmon's `UtcTime`. Where available it falls back to offset-qualified `TimeCreated` or the collector's `@timestamp`, which can lag the activity. The first two captures contain 59 Security events with only ambiguous local times. Those events are counted as exclusions.
+The adapter uses the endpoint's `Hostname` and prefers Sysmon's `UtcTime`, then offset-qualified `TimeCreated` or collector `@timestamp`. Collector time can lag activity. The first two captures contain 59 excluded Security events with only ambiguous local times.
 
-## How pair errors were counted
+## Reading the pair results
 
-The project review assigns 24 of the 133 matched lines to process episodes using process GUIDs and corroborating process-creation records. In the ProcDump capture the review covers six dump-related alerts and two browser alerts. The other 106 alerts in that capture are outside the review. These labels are project judgments. OTRF supplied the recordings. [Reviewed line numbers and rationale](../aegis/eval/recording_labels.json)
+The project review assigns 33 of the 244 matched input lines to process episodes using process GUIDs and corroborating creation records. Each unordered pair of reviewed lines within a capture is scored against those assignments. Grouping two different episodes is a false merge. Separating two lines in the same episode is a false split. A missing or ambiguous case assignment is unscored. OTRF supplied the recordings. The labels are project judgments. [Reviewed line numbers and rationale](../aegis/eval/recording_labels.json)
 
-For each recording, compare every unordered pair of reviewed lines. Lines assigned to the same episode should be in one case. Lines from distinct episodes should be in separate cases. If a reviewed line stops firing or its alerts span multiple cases, count the affected pair as unscored. Of 37 same-episode pairs, the baseline split 23 and the updated engine split five. Both passes separated all 15 different-episode pairs.
+Across the first five captures, the four Empire alerts account for all five baseline false splits. Creation records 493 and 5104 identify children of the PowerShell instance observed in the alerts. Those records now explain why the four alerts belong together. All 15 reviewed cross-episode pairs in the original captures stay separate.
 
-In the Dumpert episode, lines 68 and 73 name a process as the access target. That same process then acts as the source on lines 51 and 53. The engine links each earlier alert to the nearest strictly later Sysmon Event 10 from that target within two seconds. The match requires valid instance GUIDs in the same environment, on the same host or asset, with matching boot scope. A common target alone supplies insufficient evidence. The graph records both alert IDs and the time difference as an inferred association.
+The fresh Campaign 03 review covers two browser records, three search-indexing records and four records involving a shell and its console. AEGIS groups all ten same-episode pairs and separates all 26 different-episode pairs. With supporting creations disabled, five same-episode pairs are split. Across the six recordings all 88 reviewed pairs are scorable.
 
-In the Empire capture, process-creation records establish a common process tree, but the four alerts lack a qualifying target-to-source sequence. Five reviewed pairs still split. These recordings cover one target technique and lack exhaustive attack labels and a representative benign baseline. Deployment recall, false-positive rate and analyst time savings remain open measurements.
+Case counts include every alert, while pair errors cover only reviewed lines. Most links in the two large captures have yet to be adjudicated. These recordings cover one target technique and lack exhaustive event-level labels and a representative benign baseline. Deployment recall, false-positive rate and analyst time savings remain open measurements.
 
 ## Run a timed triage exercise
 

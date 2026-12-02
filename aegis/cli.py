@@ -33,6 +33,9 @@ from rich.console import Console
 
 from aegis import __version__
 from aegis.ingest.search_cli import search_import
+from aegis.eval.pilot import pilot
+from aegis.eval.field import measure_rules, triage_summary, triage_trial
+from aegis.integrations import inventory_import, tickets_sync
 from aegis.config import AegisConfig
 from aegis.session_logger import SessionLogger
 
@@ -771,6 +774,12 @@ def changes(after: int) -> None:
 
 
 main.add_command(search_import)
+main.add_command(pilot)
+main.add_command(inventory_import)
+main.add_command(tickets_sync)
+main.add_command(measure_rules)
+main.add_command(triage_trial)
+main.add_command(triage_summary)
 
 
 if __name__ == "__main__":

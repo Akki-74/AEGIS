@@ -17,9 +17,11 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 from aegis.correlate.evidence import incident_graph
+from aegis.correlate.creation import Creation, CreationIndex
 from aegis.config import AegisConfig
 from aegis.correlate.entity_resolution import EntityResolver
 from aegis.correlate.linker import AlertLinker
@@ -79,6 +81,7 @@ class CorrelationEngine:
         alerts: list[Alert],
         asset_tags: dict[str, list[str]] | None = None,
         filter_min_techniques: bool = False,
+        *, creations: list[Creation] | None = None,
     ) -> list[Incident]:
         """Correlate a list of normalised alerts into ranked incidents.
 
@@ -105,15 +108,20 @@ class CorrelationEngine:
 
         # 1. Entity resolution & graph construction
         alerts = sorted(alerts, key=lambda alert: (alert.timestamp, alert.alert_id))
+        lineage = CreationIndex(creations, alerts, self.clusterer.window_minutes) if creations else None
+        # A firing Event 1 may also carry the parent in its alert. Keep shared roots
+        # in the evidence projection without using that field as a clustering key.
+        linking_alerts = [replace(a, parent_process_guid="") if a.alert_id in lineage.context_only_parents else a
+                          for a in alerts] if lineage and lineage.context_only_parents else alerts
         entity_map = self.resolver.resolve(alerts)
-        entity_graph = self.resolver.build_entity_graph(alerts)
+        entity_graph = self.resolver.build_entity_graph(linking_alerts)
         logger.debug("Resolved %d distinct entities.", len(entity_map))
 
         # 2. Semantic linking
-        linked_graph = self.linker.link(entity_graph, alerts)
+        linked_graph = self.linker.link(entity_graph, linking_alerts)
 
         # 3. Temporal windowing and clustering
-        raw_clusters = self.clusterer.cluster(linked_graph, alerts)
+        raw_clusters = self.clusterer.cluster(linked_graph, alerts, lineage.pairs() if lineage else ())
         logger.info("Clustered %d alerts into %d candidate incident groups.", len(alerts), len(raw_clusters))
 
         # 4. Construct Incident objects
@@ -172,6 +180,8 @@ class CorrelationEngine:
 
             # Score incident and assess blast radius
             incident.evidence_graph = incident_graph(linked_graph, cluster_entities, sorted_alerts)
+            if lineage:
+                lineage.project(incident.evidence_graph, sorted_alerts)
             incident.score_factors = self.scorer.contributions(incident, asset_tags)
             incident.score = max(0.0, min(1.0, sum(incident.score_factors.values())))
             incident.severity = self.scorer.classify_severity(incident.score)

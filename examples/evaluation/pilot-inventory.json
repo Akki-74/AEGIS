@@ -1,0 +1,8 @@
+[
+  {
+    "entity_id": "host:[\"pilot\",\"lab-01\"]",
+    "source": "example-asset-inventory",
+    "observed_at": "2025-05-01T09:00:00Z",
+    "attributes": {"network_zone": "engineering-lab", "cloud_identity": "example-device-01"}
+  }
+]

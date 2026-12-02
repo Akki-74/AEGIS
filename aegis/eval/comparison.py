@@ -13,6 +13,7 @@ from aegis.correlate.engine import CorrelationEngine
 from aegis.correlate.schema import Severity
 from aegis.eval.rule_evaluator import parse_condition
 from aegis.ingest.replay import load_rules, normalize_records
+from aegis.correlate.creation import Creation
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "rule-tuning"
 LABELS = {"positive", "benign", "ambiguous", "context"}
@@ -60,14 +61,15 @@ def parse_rule(text: str) -> dict:
 
 
 def simulate(rule, version, fixed_rules, events, config):
+    creations: list[Creation] = []
     alerts, rejected = normalize_records(events, source="rule-comparison", input_kind="events",
-                                        rules=[*fixed_rules, (rule, version)])
+                                        rules=[*fixed_rules, (rule, version)], creations=creations)
     if rejected:
         raise ValueError(f"Invalid event at record {rejected[0]['record']}: {rejected[0]['reason']}")
     matched = {a.extra["source_record_id"] for a in alerts if a.rule_id == rule["id"]}
     cases = []
     links = set()
-    for inc in CorrelationEngine(config).process(alerts):
+    for inc in CorrelationEngine(config).process(alerts, creations=creations):
         refs = {a.alert_id: a.extra["source_record_id"] for a in inc.alerts}
         snapshot = inc.to_dict()
         del snapshot["incident_id"]

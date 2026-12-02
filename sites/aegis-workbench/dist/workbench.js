@@ -129,8 +129,19 @@ function graphView(bundle,onPick,selected=0) {
   const wrap = box('network');
   const edges = list(bundle.graph?.edges).map(x=>x.data).filter(Boolean);
   if (!edges.length) return box('network',empty('No relationships were retained in this graph.'));
-  const chosen = edges.slice(0,8).map((e,i)=>({e,i}));
-  if (selected >= chosen.length && edges[selected]) chosen[chosen.length-1] = {e:edges[selected],i:selected};
+  let chosen = edges.slice(0,8).map((e,i)=>({e,i}));
+  if (edges[selected]?.link_type==='observed_process_creation') {
+    chosen = [{e:edges[selected],i:selected}];
+    const included=new Set([selected]), connected=new Set([edges[selected].source,edges[selected].target]);
+    for (let previous=0; previous!==chosen.length && chosen.length<8;) {
+      previous=chosen.length;
+      for (const [i,e] of edges.entries()) {
+        if (e.link_type!=='observed_process_creation' || included.has(i) || !(connected.has(e.source)||connected.has(e.target))) continue;
+        included.add(i);connected.add(e.source);connected.add(e.target);chosen.push({e,i});
+        if (chosen.length===8) break;
+      }
+    }
+  } else if (selected >= chosen.length && edges[selected]) chosen[chosen.length-1] = {e:edges[selected],i:selected};
   const ids = [...new Set(chosen.flatMap(({e})=>[e.source,e.target]))];
   const nodes = new Map(list(bundle.graph.nodes).map(n=>[n.data.id,n.data]));
   const sv = (tag,attrs={}) => {
@@ -153,6 +164,11 @@ function graphView(bundle,onPick,selected=0) {
     const evidence = recordsFor(e);
     const inferred = evidence.some(r => /inferred|contextual/.test(r.evidence_type));
     g.append(sv('path',{d,fill:'none',stroke:inferred?'#e2af7b':'#86bea7','stroke-width':1.7,'stroke-dasharray':inferred?'5 3':'none'}),sv('path',{d,fill:'none',stroke:'transparent','stroke-width':15}));
+    if (e.link_type==='observed_process_creation') {
+      const angle=Math.atan2(v-y,u-x)*180/Math.PI;
+      g.append(sv('path',{d:'M-5 -4 L2 0 L-5 4',fill:'none',stroke:'#86bea7','stroke-width':2,
+        transform:'translate('+((x+u)/2)+' '+((y+v)/2)+') rotate('+angle+')'}));
+    }
     g.onclick=()=>onPick(i); g.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();onPick(i);}};svg.append(g);
   }
   for (const [id,[x,y]] of slots) {
@@ -208,9 +224,15 @@ function evidence(b,index,selectEdge) {
     return box('row-item record',el('strong',{},human(rec.evidence_type || current.link_type || 'Association')),el('p',{class:'sub'},rec.reason || 'No reason recorded.'),facts([
       ['Confidence',rec.confidence == null ? '—' : score(rec.confidence)+'%'],
       ['Time difference',rec.timestamp_delta_seconds == null ? '—' : rec.timestamp_delta_seconds+' s'],
-    ]),...ids.map(id=>el('details',{},el('summary',{},'Source record · '+id),el('pre',{},JSON.stringify(byId.get(id)||{alert_id:id},null,2)))));
+    ]),rec.supporting_record ? el('details',{open:true},el('summary',{},'Sysmon Event 1 · '+rec.supporting_record.source+' · '+rec.supporting_record.source_record_id),
+      el('p',{},list(rec.merge_witnesses).length?'Supports alert grouping':'Process tree context'),
+      el('pre',{},JSON.stringify(rec.supporting_record,null,2))) : null,
+      ...ids.map(id=>el('details',{},el('summary',{},'Source record · '+id),el('pre',{},JSON.stringify(byId.get(id)||{alert_id:id},null,2)))));
   });
-  return box('grid2',panel(head('Evidence map'),graphView(b,selectEdge,index),box('graph-caption','Showing '+Math.min(8,all.length)+' of '+all.length+' relationships. Choose any link below.'),pad(select)),
+  const firstCreation=all.findIndex(e=>e.link_type==='observed_process_creation');
+  const tree=current.link_type==='observed_process_creation';
+  return box('grid2',panel(head('Evidence map',firstCreation>=0 && !tree ? btn('Inspect process tree',()=>selectEdge(firstCreation),'linkbtn') : null),
+    graphView(b,selectEdge,index),box('graph-caption',tree?'Arrows point from parent to child. Select an edge to inspect its creation record.':'Showing '+Math.min(8,all.length)+' of '+all.length+' relationships. Choose any link below.'),pad(select)),
     panel(head('Relationship evidence'),pad(facts([['From',label(current.source)],['To',label(current.target)],['Relationship',human(current.link_type || current.label)]])),
     ...(proofs.length ? proofs : [empty('This bundle contains an entity association without a supporting evidence record.')])));
 }

@@ -1,0 +1,37 @@
+[
+  {
+    "source_record_id": "example-40",
+    "timestamp": "2025-05-01T09:00:00Z",
+    "Computer": "LAB-01",
+    "Channel": "Microsoft-Windows-Sysmon/Operational",
+    "EventID": 1,
+    "ParentImage": "C:\\Lab\\job.exe",
+    "Image": "C:\\Lab\\worker.exe",
+    "ParentProcessGuid": "{00000000-0000-4000-8000-000000000001}",
+    "ProcessGuid": "{00000000-0000-4000-8000-000000000002}"
+  },
+  {
+    "source_record_id": "example-41",
+    "timestamp": "2025-05-01T09:00:01Z",
+    "Computer": "LAB-01",
+    "Channel": "Microsoft-Windows-Sysmon/Operational",
+    "EventID": 10,
+    "SourceImage": "C:\\Lab\\job.exe",
+    "TargetImage": "C:\\Windows\\System32\\lsass.exe",
+    "SourceProcessGuid": "{00000000-0000-4000-8000-000000000001}",
+    "TargetProcessGuid": "{00000000-0000-4000-8000-000000000003}",
+    "GrantedAccess": "0x1010"
+  },
+  {
+    "source_record_id": "example-42",
+    "timestamp": "2025-05-01T09:00:02Z",
+    "Computer": "LAB-01",
+    "Channel": "Microsoft-Windows-Sysmon/Operational",
+    "EventID": 10,
+    "SourceImage": "C:\\Lab\\observer.exe",
+    "TargetImage": "C:\\Lab\\worker.exe",
+    "SourceProcessGuid": "{00000000-0000-4000-8000-000000000004}",
+    "TargetProcessGuid": "{00000000-0000-4000-8000-000000000002}",
+    "GrantedAccess": "0x0020"
+  }
+]

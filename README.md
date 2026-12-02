@@ -131,14 +131,16 @@ python -m aegis.cli search-import --endpoint https://siem.example.org --index al
 
 The labeled benchmark contains eight synthetic alerts from three adjudicated cases with five expected evidence links. It includes overlapping administrative activity so that merging everything inside one time window has a measurable cost.
 
-AEGIS also replayed five independent OTRF Windows recordings. Linking a Sysmon access target to its next recorded access reduced false split pairs from 23 to five across 52 reviewed pairs. All 15 reviewed cross-episode pairs stayed separate. The five remaining splits come from a recording where the relationship is visible in process-creation telemetry. Open **Metrics** in the local app for the results by capture. [Results, reproduction commands and timed triage protocol](docs/recorded-evaluation.md)
+AEGIS also replayed six OTRF Windows recordings. Retaining Sysmon process creations recovered the four-alert Empire case and reduced false split pairs from ten to zero across 88 reviewed pairs. All 41 reviewed cross-episode pairs stayed separate. Open **Metrics** in the local app for the results by capture. [Results, reproduction commands and timed triage protocol](docs/recorded-evaluation.md)
+
+To inspect a small example, open **Import data**, choose raw Windows events, and import the three-event file below. Open the resulting two-alert case and choose **Evidence map → Inspect process tree**. The parent-to-child edge cites the original creation record, `example-40`. [Synthetic process tree example](examples/replay/process-tree.json)
 
 | Method | Cases produced | Incorrectly merged alert pairs | Incorrectly split alert pairs | Link precision | Link recall |
 |---|---:|---:|---:|---:|---:|
 | AEGIS | 4 | 0 | 3 | 100% | 80% |
 | Time-only baseline | 1 | 20 | 0 | 17.9% | 100% |
 
-AEGIS kept unrelated activity separate on this fixture and missed one expected link. The small labeled corpus measures a specific regression scenario. Broader claims about field accuracy or analyst time savings require additional datasets and timed investigations. Local search imports correlate across batches. The SQLite service currently rebuilds a correlation scope from its retained alerts, so import cost grows with that scope. [Methodology](docs/methodology.md) · [Ground truth](tests/fixtures/benchmark/v1/truth.json)
+AEGIS kept unrelated activity separate on this fixture and missed one expected link. The small labeled corpus measures a specific regression scenario. Broader claims about field accuracy or analyst time savings require additional datasets and timed investigations. Local search imports correlate across batches. SQLite replay processes disjoint batches independently and rebuilds the retained scope when identities overlap. [Methodology](docs/methodology.md) · [Ground truth](tests/fixtures/benchmark/v1/truth.json)
 
 ```bash
 python -m aegis.eval.benchmark --format markdown
@@ -166,9 +168,11 @@ python scripts/build_browser_engine.py --check
 
 After editing code shared with the browser, run `python scripts/build_browser_engine.py` to refresh the packaged engine. CI checks that its contents match the Python sources. For a new detection, include positive and negative fixtures. For a correlation change, compare the labeled benchmark before and after the change.
 
-## Future integration work
+## Pilot and field evaluation
 
-A useful next milestone is a live Windows lab pilot with a labeled investigation. Feed one endpoint through the search connector, restart from a saved checkpoint, and verify the case against the original records. Subsequent work can use that pilot to evaluate high-volume incremental processing, network or cloud identity enrichment, and a ticketing adapter that consumes versioned case exports.
+Run `python -m aegis.cli pilot` to import a small labeled investigation through the cursor reader, reopen the case database, repeat an unacknowledged batch and verify the resulting case. It defaults to an offline fixture. Supply a dedicated HTTPS search index and your own original export and labels to exercise a live lab. Network and cloud inventories can annotate case entities, and a ticket adapter consumes the immutable revision feed. [Pilot and adapter commands](docs/pilot.md)
+
+Use `python -m aegis.cli measure-rules` for fixture results or pass a reviewed field corpus. The trial recorder captures elapsed time and answer accuracy from actual analyst submissions. [Field measurement commands](docs/pilot.md#field-measurements)
 
 ## License
 

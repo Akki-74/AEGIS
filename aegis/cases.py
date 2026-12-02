@@ -9,6 +9,7 @@ from typing import Any
 
 from aegis.config import AegisConfig
 from aegis.correlate.engine import CorrelationEngine
+from aegis.correlate.creation import Creation
 from aegis.correlate.schema import Incident
 from aegis.graph.builder import AttackGraphBuilder
 from aegis.ingest.replay import normalize_records
@@ -24,8 +25,9 @@ def fingerprint(value: Any) -> str:
 def build_cases(records: list, *, source: str = "file", environment: str = "default",
                 input_kind: str = "alerts", config: AegisConfig | None = None) -> tuple[list, list]:
     config = config or AegisConfig()
-    alerts, rejected = normalize_records(records, source=source, environment=environment, input_kind=input_kind)
-    incidents = CorrelationEngine(config).process(alerts)
+    creations: list[Creation] = []
+    alerts, rejected = normalize_records(records, source=source, environment=environment, input_kind=input_kind, creations=creations)
+    incidents = CorrelationEngine(config).process(alerts, creations=creations)
     snapshots = []
     for incident in incidents:
         item = incident.to_dict()

@@ -1,0 +1,12 @@
+{
+  "index": "aegis-pilot",
+  "cases": [
+    {
+      "alerts": [
+        ["example-41", "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"],
+        ["example-42", "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"]
+      ],
+      "supporting_records": ["example-40"]
+    }
+  ]
+}

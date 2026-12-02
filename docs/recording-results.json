@@ -46,6 +46,17 @@
           ]
         ]
       ],
+      "creation_records": 1,
+      "without_creation_records": {
+        "cases": 1,
+        "reviewed_pairs": {
+          "correct_together": 6,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
       "without_access_sequences": {
         "cases": 3,
         "reviewed_pairs": {
@@ -105,6 +116,17 @@
           ]
         ]
       ],
+      "creation_records": 1,
+      "without_creation_records": {
+        "cases": 1,
+        "reviewed_pairs": {
+          "correct_together": 6,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
       "without_access_sequences": {
         "cases": 1,
         "reviewed_pairs": {
@@ -183,6 +205,17 @@
           ]
         ]
       ],
+      "creation_records": 17,
+      "without_creation_records": {
+        "cases": 5,
+        "reviewed_pairs": {
+          "correct_together": 3,
+          "correct_separate": 3,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
       "without_access_sequences": {
         "cases": 5,
         "reviewed_pairs": {
@@ -219,7 +252,7 @@
         "Suspicious LSASS Memory Access via Process Handle": 1
       },
       "target_technique_alerts": 1,
-      "cases": 3,
+      "cases": 1,
       "case_members": [
         [
           [
@@ -227,23 +260,30 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
-            5115,
-            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
-          ]
-        ],
-        [
-          [
             521,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
+          ],
+          [
+            5115,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
           [
             5192,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ]
         ]
       ],
+      "creation_records": 5,
+      "without_creation_records": {
+        "cases": 3,
+        "reviewed_pairs": {
+          "correct_together": 1,
+          "correct_separate": 0,
+          "false_merges": 0,
+          "false_splits": 5,
+          "unscored": 0
+        }
+      },
       "without_access_sequences": {
         "cases": 3,
         "reviewed_pairs": {
@@ -255,10 +295,10 @@
         }
       },
       "reviewed_pairs": {
-        "correct_together": 1,
+        "correct_together": 6,
         "correct_separate": 0,
         "false_merges": 0,
-        "false_splits": 5,
+        "false_splits": 0,
         "unscored": 0
       }
     },
@@ -280,7 +320,7 @@
         "Suspicious LSASS Memory Access via Process Handle": 4
       },
       "target_technique_alerts": 4,
-      "cases": 43,
+      "cases": 16,
       "case_members": [
         [
           [
@@ -308,6 +348,10 @@
           [
             6399,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            10108,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ]
         ],
         [
@@ -324,25 +368,39 @@
         ],
         [
           [
-            10108,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
             10563,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            12579,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
+          ],
           [
             12859,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            12903,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            13259,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            13268,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14955,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14965,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14987,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            14994,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -376,33 +434,7 @@
         ],
         [
           [
-            12903,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            13268,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            14965,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            14994,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            13259,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            14955,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            14987,
+            12579,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ]
         ],
@@ -428,15 +460,11 @@
           [
             33969,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
+          ],
           [
             33980,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
+          ],
           [
             34936,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
@@ -482,7 +510,15 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            35583,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             35623,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35655,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -490,7 +526,31 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            35777,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35801,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35807,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             35900,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35920,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35944,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35950,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -514,6 +574,18 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            36237,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36261,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36267,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             36282,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
@@ -531,6 +603,18 @@
           ],
           [
             36347,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36367,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36391,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36398,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -554,7 +638,15 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            36500,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             36524,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36530,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -578,11 +670,31 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            36636,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36660,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36666,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             36681,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            36701,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             36725,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36731,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -594,7 +706,23 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            36839,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36863,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36869,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             37038,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37067,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
@@ -618,125 +746,39 @@
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
+            38306,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
             38356,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            38446,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            35583,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            35655,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            35777,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            35807,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            35801,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            35920,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            35950,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            35944,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36237,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            36267,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36261,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36367,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            36398,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
             38376,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
+          ],
           [
-            36391,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36500,
+            38400,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
-            36530,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36636,
+            38405,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
-            36666,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36660,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36701,
+            38446,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ],
           [
-            36731,
+            38466,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38495,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38500,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ]
         ],
@@ -758,63 +800,7 @@
         ],
         [
           [
-            36839,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            36869,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            36863,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            37067,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
             37484,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            38306,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            38400,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            38405,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            38466,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ],
-          [
-            38500,
-            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
-          ]
-        ],
-        [
-          [
-            38495,
             "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
           ]
         ],
@@ -825,6 +811,17 @@
           ]
         ]
       ],
+      "creation_records": 138,
+      "without_creation_records": {
+        "cases": 43,
+        "reviewed_pairs": {
+          "correct_together": 16,
+          "correct_separate": 12,
+          "false_merges": 0,
+          "false_splits": 0,
+          "unscored": 0
+        }
+      },
       "without_access_sequences": {
         "cases": 65,
         "reviewed_pairs": {
@@ -838,6 +835,536 @@
       "reviewed_pairs": {
         "correct_together": 16,
         "correct_separate": 12,
+        "false_merges": 0,
+        "false_splits": 0,
+        "unscored": 0
+      }
+    },
+    {
+      "recording": "metasploit_comsvcs_lsass_memory_dump",
+      "archive_sha256": "97a834cd72b0803d544c62cc45a41b18a4cc04a605735096be4bc5dad5e9fe7b",
+      "member": "metasploit_comsvcs_lsass_memory_dump.json",
+      "records": 41954,
+      "evaluated": 41954,
+      "excluded": {},
+      "timestamp_fields": {
+        "TimeCreated": 4961,
+        "UtcTime": 36993
+      },
+      "matched_records": 111,
+      "alerts": 112,
+      "alerts_by_rule": {
+        "PPID Spoofing - Anomalous Parent-Child Process Relationship": 1,
+        "Suspicious CreateRemoteThread Injection into System Processes": 1,
+        "Suspicious Cross-Process Access with Write Permissions": 98,
+        "Suspicious LSASS Memory Access via Process Handle": 3,
+        "Suspicious PowerShell Script Block Content": 7,
+        "Suspicious Rundll32.exe Execution - LOLBin Abuse": 2
+      },
+      "target_technique_alerts": 3,
+      "cases": 14,
+      "case_members": [
+        [
+          [
+            3409,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            3421,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            4039,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            4074,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            18498,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            33589,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            9276,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            9304,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            9335,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            9345,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            10717,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            10727,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            10749,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            10756,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            12632,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            12642,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            17718,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ],
+          [
+            18156,
+            "d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a"
+          ]
+        ],
+        [
+          [
+            12769,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ],
+        [
+          [
+            15872,
+            "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f"
+          ],
+          [
+            15872,
+            "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
+          ],
+          [
+            22005,
+            "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f"
+          ],
+          [
+            22031,
+            "8a3f2b1e-4c5d-4e6f-9a7b-1c2d3e4f5a6b"
+          ]
+        ],
+        [
+          [
+            22071,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            33564,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            33959,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35161,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35177,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35291,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35312,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35338,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35358,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35612,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35616,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35625,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35644,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35710,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35731,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35761,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35770,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35924,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35945,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35969,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            35976,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36055,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36087,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36147,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36161,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36176,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36196,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36317,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36323,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36344,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36364,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36388,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36394,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36408,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36428,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36456,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36462,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36476,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36496,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36520,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36526,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36540,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36560,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36584,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36590,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36604,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36624,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36648,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36654,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36674,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36694,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36718,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36724,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36738,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36758,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36782,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36788,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36802,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36822,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36846,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36852,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36866,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36897,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36927,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36933,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36953,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36973,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            36998,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37004,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37283,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37303,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37580,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37600,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37624,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            37630,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38204,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38224,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38253,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38273,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38297,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38302,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ],
+          [
+            38342,
+            "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d"
+          ]
+        ],
+        [
+          [
+            38847,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38854,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38861,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38868,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38875,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38882,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ],
+        [
+          [
+            38890,
+            "9c4e5f6a-7b8d-4a3e-c1d2-5e6f7a8b9c0d"
+          ]
+        ]
+      ],
+      "creation_records": 127,
+      "without_creation_records": {
+        "cases": 36,
+        "reviewed_pairs": {
+          "correct_together": 5,
+          "correct_separate": 26,
+          "false_merges": 0,
+          "false_splits": 5,
+          "unscored": 0
+        }
+      },
+      "without_access_sequences": {
+        "cases": 58,
+        "reviewed_pairs": {
+          "correct_together": 5,
+          "correct_separate": 26,
+          "false_merges": 0,
+          "false_splits": 5,
+          "unscored": 0
+        }
+      },
+      "reviewed_pairs": {
+        "correct_together": 10,
+        "correct_separate": 26,
         "false_merges": 0,
         "false_splits": 0,
         "unscored": 0

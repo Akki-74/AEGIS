@@ -16,6 +16,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 from aegis.correlate.engine import CorrelationEngine
+from aegis.correlate.creation import Creation
 from aegis.correlate.linker import AlertLinker
 from aegis.correlate.schema import Incident
 from aegis.ingest.replay import load_rules, normalize_records
@@ -23,12 +24,15 @@ from aegis.ingest.replay import load_rules, normalize_records
 REVISION = "d9d40ef123d2c87d5d3df28c96bcab4f0faccc87"
 BASE = f"https://raw.githubusercontent.com/OTRF/Security-Datasets/{REVISION}/datasets"
 COMPOUND = "metasploit_procdump_lsass_memory_dump"
+HOLDOUT = "metasploit_comsvcs_lsass_memory_dump"
+FOLDERS = {COMPOUND: "compound/LSASS_campaign_02", HOLDOUT: "compound/LSASS_campaign_03"}
 ARCHIVES = {
     "cmd_lsass_memory_dumpert_syscalls": "a28dbf708685a80edfb0b3d2a00c9bf196dd394fc1d61a933878841f4872a7ed",
     "psh_lsass_memory_dump_comsvcs": "0af9e920220d746432f0972be83ad057629695540aecd68c15869d190786e1ae",
     "rdp_interactive_taskmanager_lsass_dump": "a7761e64c891162e949afebf367084a6dddd2f3dac7b91bce870fcf9f6206fba",
     "empire_over_pth_patch_lsass": "daee42bbd9f7c6265e5614ce468ec868a399ee03877456dd01ec34e3e06479e7",
     COMPOUND: "2b32f11b1465f49df8bb4040652b001e4bb8a92de6ae7e84c2977abe68273f04",
+    HOLDOUT: "97a834cd72b0803d544c62cc45a41b18a4cc04a605735096be4bc5dad5e9fe7b",
 }
 TARGET = "T1003.001"
 
@@ -38,7 +42,7 @@ def archive_bytes(cache: Path, name: str, download: bool) -> bytes:
     if path.exists():
         content = path.read_bytes()
     elif download:
-        folder = "compound/LSASS_campaign_02" if name == COMPOUND else "atomic/windows/credential_access/host"
+        folder = FOLDERS.get(name, "atomic/windows/credential_access/host")
         with urlopen(f"{BASE}/{folder}/{name}.zip", timeout=45) as response:
             content = response.read()
     else:
@@ -95,9 +99,10 @@ def replay(name: str, content: bytes, rules: list[tuple[dict[str, Any], str]],
                     continue
                 events.append(event)
                 clocks[clock] += 1
-    alerts, rejected = normalize_records(events, source=name, environment="otrf", input_kind="events", rules=rules)
+    creations: list[Creation] = []
+    alerts, rejected = normalize_records(events, source=name, environment="otrf", input_kind="events", rules=rules, creations=creations)
     skipped.update(error["reason"] for error in rejected)
-    incidents = CorrelationEngine().process(alerts)
+    incidents = CorrelationEngine().process(alerts, creations=creations)
     # The archive line and rule ID identify a firing across repeated replays.
     groups = case_members(incidents)
     result: dict[str, Any] = {
@@ -106,9 +111,13 @@ def replay(name: str, content: bytes, rules: list[tuple[dict[str, Any], str]],
         "matched_records": len({a.extra["source_record_id"] for a in alerts}), "alerts": len(alerts),
         "alerts_by_rule": dict(sorted(Counter(a.rule_name for a in alerts).items())),
         "target_technique_alerts": sum(a.mitre_technique == TARGET for a in alerts),
-        "cases": len(groups), "case_members": groups,
+        "cases": len(groups), "case_members": groups, "creation_records": len(creations),
     }
     if labels is not None:
+        without = case_members(CorrelationEngine().process(alerts))
+        if sorted(member for group in without for member in group) != sorted(member for group in groups for member in group):
+            raise ValueError("Lineage changed the set of detected alerts")
+        result["without_creation_records"] = {"cases": len(without), "reviewed_pairs": review_pairs(without, labels)}
         baseline = CorrelationEngine()
         baseline.linker = AlertLinker(include_process_access_sequences=False)
         previous = case_members(baseline.process(alerts))

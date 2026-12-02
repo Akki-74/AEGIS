@@ -49,13 +49,15 @@
 <section class="card measurement">
   <h2 class="card-title">Recorded Windows telemetry</h2>
   <p>Saved replay of {{ recordings.recordings|length }} OTRF LSASS scenarios with {{ recordings.rules }} rules.
-  The split counts compare the same alerts with process access sequences disabled and enabled. Pair errors cover reviewed process episodes.</p>
+  Each capture uses identical alerts in both passes. The second column of each comparison includes supporting process creations. Pair errors cover reviewed process episodes.</p>
   <table>
-    <thead><tr><th>Recording</th><th>Events evaluated / total</th><th>LSASS alerts / all alerts</th><th>Cases</th><th>False merge pairs</th><th>False split pairs before → after</th></tr></thead>
+    <thead><tr><th>Recording</th><th>Events evaluated / total</th><th>LSASS alerts / all alerts</th><th>Process creations</th><th>Cases before → after</th><th>False merge pairs before → after</th><th>False split pairs before → after</th></tr></thead>
     <tbody>{% for row in recordings.recordings %}
       <tr><th>{{ row.recording|replace('_', ' ') }}</th><td>{{ row.evaluated }} / {{ row.records }}</td>
-        <td>{{ row.target_technique_alerts }} / {{ row.alerts }}</td><td>{{ row.cases }}</td>
-        <td>{{ row.reviewed_pairs.false_merges }}</td><td>{{ row.without_access_sequences.reviewed_pairs.false_splits }} → {{ row.reviewed_pairs.false_splits }}</td></tr>
+        <td>{{ row.target_technique_alerts }} / {{ row.alerts }}</td><td>{{ row.creation_records }}</td>
+        <td>{{ row.without_creation_records.cases }} → {{ row.cases }}</td>
+        <td>{{ row.without_creation_records.reviewed_pairs.false_merges }} → {{ row.reviewed_pairs.false_merges }}</td>
+        <td>{{ row.without_creation_records.reviewed_pairs.false_splits }} → {{ row.reviewed_pairs.false_splits }}</td></tr>
     {% endfor %}</tbody>
   </table>
 </section>

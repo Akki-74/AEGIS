@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from aegis.correlate.schema import Alert, Severity
+from aegis.correlate.creation import Creation
 from aegis.eval.rule_evaluator import evaluate_detection_block
 
 RULES = Path(__file__).resolve().parents[2] / "rules"
@@ -113,6 +114,7 @@ def _channel_matches(rule: dict[str, Any], event: dict[str, Any]) -> bool:
 def normalize_records(
     records: Iterable[Any], *, source: str = "file", environment: str = "default",
     input_kind: str = "alerts", rules: list[tuple[dict[str, Any], str]] | None = None,
+    creations: list[Creation] | None = None,
 ) -> tuple[list[Alert], list[dict[str, Any]]]:
     """Normalize a batch and report rejected records by one-based position."""
     if input_kind not in {"alerts", "events"}:
@@ -185,6 +187,10 @@ def normalize_records(
                 if existing and existing.to_dict() != alert.to_dict():
                     raise ValueError("Conflicting records share a source identifier and rule")
                 alerts[alert.alert_id] = alert
+            if input_kind == "events" and creations is not None:
+                creation = Creation.from_event(base, fields)
+                if creation is not None:
+                    creations.append(creation)
         except (TypeError, ValueError, OverflowError) as exc:
             rejected.append({"record": number, "reason": str(exc)})
     return list(alerts.values()), rejected

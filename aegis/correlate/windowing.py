@@ -23,6 +23,7 @@ Algorithm
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
@@ -123,6 +124,7 @@ class TemporalClusterer:
         self,
         linked_graph: nx.Graph,
         alerts: list[Alert],
+        supporting_pairs: Iterable[tuple[str, str]] = (),
     ) -> list[list[Alert]]:
         """Cluster alerts into incident groups with robust stress resilience.
 
@@ -170,6 +172,9 @@ class TemporalClusterer:
             ds.make_set(alert.alert_id)
 
         window_s = self.window_minutes * 60
+        for left, right in supporting_pairs:
+            if abs((alert_by_id[left].timestamp - alert_by_id[right].timestamp).total_seconds()) <= window_s:
+                ds.union(left, right)
 
         # Every in-window pair on an edge is connected through its time-sorted
         # neighbors. A gap exceeding the window separates every pair across it.

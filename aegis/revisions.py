@@ -4,12 +4,23 @@ from __future__ import annotations
 import json
 import uuid
 from collections import Counter, defaultdict
+from dataclasses import asdict
+from aegis.correlate.creation import Creation, process_scope
 
 from aegis.cases import fingerprint
 from aegis.correlate.engine import CorrelationEngine
+from aegis.correlate.entity_resolution import EntityResolver
 from aegis.correlate.schema import Alert
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS indexed_scopes(scope TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS correlation_keys(
+    scope TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL,
+    PRIMARY KEY(scope,kind,value));
+CREATE TABLE IF NOT EXISTS process_creations (
+    scope TEXT NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL, observation TEXT NOT NULL,
+    PRIMARY KEY(scope,source,ref));
+CREATE INDEX IF NOT EXISTS creations_by_host ON process_creations(scope,json_extract(observation,'$.host'));
 CREATE TABLE IF NOT EXISTS investigations (
     id TEXT PRIMARY KEY REFERENCES cases(id), scope TEXT NOT NULL, merged_into TEXT);
 CREATE TABLE IF NOT EXISTS run_versions (
@@ -73,11 +84,42 @@ def migrate(db, now):
                    (case["incident_id"],))
 
 
-def reconcile(db, incoming, settings, config, now, actor):
-    if not incoming:
+def _keys(alerts):
+    entities = EntityResolver().resolve(alerts)
+    keys = {(e.entity_type.value, e.entity_id) for e in entities}
+    keys.update(("alert_id", a.alert_id) for a in alerts)
+    keys.update(("creation_host", process_scope(a)[1]) for a in alerts)
+    return keys
+
+
+def reconcile(db, incoming, settings, config, now, actor, creations=(), stats=None):
+    if not incoming and not creations:
         return []
     scope = scope_key(settings)
-    previous = {r["id"]: json.loads(r["snapshot"]) for r in db.execute(
+    keys = _keys(incoming)
+    keys.update(("creation_host", creation.host) for creation in creations)
+    indexed = db.execute("SELECT 1 FROM indexed_scopes WHERE scope=?", (scope,)).fetchone()
+    # A reused alert ID or a creation on an already indexed host may change prior cases.
+    disjoint = bool(indexed and not any(
+        db.execute("SELECT 1 FROM correlation_keys WHERE scope=? AND kind=? AND value=?",
+                   (scope, kind, value)).fetchone() for kind, value in keys))
+    for row in creations:
+        encoded = json.dumps(asdict(row), sort_keys=True)
+        key = (scope, row.source, row.source_record_id)
+        added = db.execute("INSERT OR IGNORE INTO process_creations VALUES (?,?,?,?)", (*key, encoded))
+        if not added.rowcount:
+            old_row = db.execute("SELECT observation FROM process_creations WHERE scope=? AND source=? AND ref=?", key).fetchone()
+            if old_row[0] != encoded:
+                raise ValueError("Conflicting process creation for source record " + row.source_record_id)
+    if disjoint:
+        hosts = {str(a.extra.get("asset_id") or a.hostname).strip().casefold() for a in incoming}
+        creation_rows = (row for host in hosts for row in db.execute(
+            "SELECT observation FROM process_creations WHERE scope=? AND json_extract(observation,'$.host')=?",
+            (scope, host)))
+    else:
+        creation_rows = iter(db.execute("SELECT observation FROM process_creations WHERE scope=?", (scope,)))
+    retained_creations = [Creation(**json.loads(row[0])) for row in creation_rows]
+    previous = {} if disjoint else {r["id"]: json.loads(r["snapshot"]) for r in db.execute(
         """SELECT c.id,c.snapshot FROM cases c JOIN investigations i ON i.id=c.id
            WHERE i.scope=? AND i.merged_into IS NULL ORDER BY c.rowid""", (scope,))}
     owners = defaultdict(set)
@@ -95,7 +137,15 @@ def reconcile(db, incoming, settings, config, now, actor):
             raise ValueError("Stored alert conflicts with incoming source record: " + aid)
         retained[aid] = record
         touched.add(aid)
-    clusters = CorrelationEngine(config).process([Alert.from_dict(r) for r in retained.values()])
+    inputs = [Alert.from_dict(r) for r in retained.values()]
+    if not indexed:
+        keys.update(_keys(inputs))
+        db.execute("INSERT INTO indexed_scopes VALUES (?)", (scope,))
+    db.executemany("INSERT OR IGNORE INTO correlation_keys VALUES (?,?,?)",
+                   ((scope, kind, value) for kind, value in keys))
+    if stats is not None:
+        stats.update(strategy="disjoint_batch" if disjoint else "scope_rebuild", alerts_processed=len(inputs))
+    clusters = CorrelationEngine(config).process(inputs, creations=retained_creations)
     items = [c.to_dict() for c in clusters]
     memberships = [alert_ids(c) for c in items]
 

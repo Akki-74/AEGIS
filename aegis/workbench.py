@@ -14,6 +14,7 @@ from aegis.cases import case_bundle, fingerprint
 from aegis.ingest.replay import normalize_records
 from aegis.revisions import SCHEMA, migrate, reconcile, save_revision
 from aegis.config import AegisConfig
+from aegis.correlate.creation import Creation
 
 
 def utc_now() -> str:
@@ -43,7 +44,13 @@ class CaseStore:
             """ + SCHEMA)
             with db:
                 db.execute("BEGIN IMMEDIATE")
+                db.execute("CREATE TABLE IF NOT EXISTS feed_identity (id INTEGER PRIMARY KEY CHECK(id=1), uuid TEXT NOT NULL)")
+                db.execute("INSERT OR IGNORE INTO feed_identity VALUES (1,?)", (uuid.uuid4().hex,))
                 migrate(db, utc_now())
+
+    def feed_id(self) -> str:
+        with closing(self.connect()) as db:
+            return db.execute("SELECT uuid FROM feed_identity WHERE id=1").fetchone()[0]
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=15)
@@ -54,13 +61,15 @@ class CaseStore:
     def replay(self, records: list, *, source="file", environment="default", input_kind="alerts",
                config: AegisConfig | None = None, actor="cli") -> dict:
         config = config or AegisConfig()
-        incoming, rejected = normalize_records(records, source=source, environment=environment, input_kind=input_kind)
+        creations: list[Creation] = []
+        incoming, rejected = normalize_records(records, source=source, environment=environment, input_kind=input_kind, creations=creations)
         run_id, now = uuid.uuid4().hex, utc_now()
         settings = {"environment": environment, "input_kind": input_kind,
                     "correlation": asdict(config.correlation), "scoring": asdict(config.scoring)}
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            cases = reconcile(db, incoming, settings, config, now, actor)
+            stats = {"strategy": "empty", "alerts_processed": 0}
+            cases = reconcile(db, incoming, settings, config, now, actor, creations, stats)
             db.execute("INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?)",
                        (run_id, now, actor, source, json.dumps(settings), json.dumps(rejected)))
             for case in cases:
@@ -69,7 +78,7 @@ class CaseStore:
                 db.execute("INSERT INTO run_versions VALUES (?,?,?)", (run_id, cid, case["revision"]))
             db.execute("INSERT INTO audit(created_at,actor,action,resource) VALUES (?,?,?,?)",
                        (now, actor, "replay", run_id))
-        return {"run_id": run_id, "incidents": cases, "rejected": rejected}
+        return {"run_id": run_id, "incidents": cases, "rejected": rejected, "correlation_work": stats}
 
     def incidents(self) -> list:
         with closing(self.connect()) as db:
