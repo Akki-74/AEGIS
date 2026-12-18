@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Incident Queue — AEGIS{% endblock %}
+{% block page_title %}Case Management &amp; Incident Queue{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📋 Active Case Queue ({{ cases|length }} of {{ total_cases }})</div>
+    <div style="display:flex;gap:8px;">
+      <a href="/workbench/#import" class="btn btn-secondary btn-sm">+ Import Telemetry</a>
+      <a href="{{ url_for('experiments_page') }}" class="btn btn-primary btn-sm">Run Correlation Lab</a>
+    </div>
+  </div>
+
+  <form method="get" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:10px;margin-bottom:14px;">
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="Filter by Case ID, host, user, technique, assignee...">
+    <select name="status">
+      <option value="">All Statuses</option>
+      {% for st in ['open', 'investigating', 'resolved', 'closed'] %}
+        <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st|upper }}</option>
+      {% endfor %}
+    </select>
+    <select name="severity">
+      <option value="">All Severities</option>
+      {% for sv in ['critical', 'high', 'medium', 'low', 'info'] %}
+        <option value="{{ sv }}" {% if filters.severity == sv %}selected{% endif %}>{{ sv|upper }}</option>
+      {% endfor %}
+    </select>
+    <select name="workspace">
+      <option value="">All Workspaces</option>
+      {% for ws in platform_workspaces %}
+        <option value="{{ ws.name }}" {% if filters.workspace == ws.name %}selected{% endif %}>{{ ws.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+  </form>
+
+  {% if cases %}
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Case ID</th>
+            <th>Status</th>
+            <th>Severity &amp; Risk</th>
+            <th>Hosts &amp; Users</th>
+            <th>Techniques</th>
+            <th>Assigned Analyst</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cases %}
+            {% set wf = c.workflow %}
+            <tr>
+              <td>
+                <div class="mono" style="font-weight:700;color:var(--accent-cyan);">{{ c.incident_id[:12] }}</div>
+                <div class="mono" style="font-size:0.7rem;color:var(--text-dim);">ws: {{ wf.workspace or 'default' }}</div>
+              </td>
+              <td>
+                <select onchange="quickWorkflow('{{ c.incident_id }}', {status: this.value})" style="width:130px;padding:4px 6px;font-size:0.74rem;">
+                  {% for st in ['open', 'investigating', 'resolved', 'closed'] %}
+                    <option value="{{ st }}" {% if wf.status == st %}selected{% endif %}>{{ st|upper }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <span class="badge badge-{{ c.severity }}">{{ c.severity }}</span>
+                <strong class="mono" style="margin-left:4px;">{{ (c.score * 100)|round(1) }}/100</strong>
+                <div style="font-size:0.7rem;color:var(--text-dim);margin-top:2px;">{{ c.alert_count or c.alerts|length }} alerts</div>
+              </td>
+              <td>
+                <div style="font-size:0.76rem;">{{ c.hosts|join(', ') or 'None' }}</div>
+                <div style="font-size:0.7rem;color:var(--text-dim);">{{ c.users|join(', ') or 'None' }}</div>
+              </td>
+              <td>
+                {% for t in c.techniques[:4] %}
+                  <span class="mono" style="font-size:0.68rem;background:var(--bg-surface);padding:1px 5px;border-radius:3px;border:1px solid var(--border-strong);">{{ t }}</span>
+                {% endfor %}
+              </td>
+              <td>
+                <input type="text" value="{{ wf.assigned_analyst }}" placeholder="Assign..." onchange="quickWorkflow('{{ c.incident_id }}', {assigned_analyst: this.value})" style="width:135px;padding:4px 6px;font-size:0.74rem;" list="queue-users">
+              </td>
+              <td>
+                <div style="display:flex;gap:5px;">
+                  <a href="{{ url_for('incidents_page', id=c.incident_id) }}" class="btn btn-primary btn-sm">Graph</a>
+                  <a href="{{ url_for('api_case_report', cid=c.incident_id, format='pdf') }}" class="btn btn-secondary btn-sm">PDF</a>
+                  <a href="{{ url_for('api_case_report', cid=c.incident_id, format='html', download='1') }}" class="btn btn-secondary btn-sm">HTML</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <datalist id="queue-users">
+      {% for u in users %}<option value="{{ u.username }}">{% endfor %}
+    </datalist>
+  {% else %}
+    <div style="padding:36px;text-align:center;color:var(--text-muted);">
+      No matching cases in Queue. Import alerts or reset filters.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function quickWorkflow(cid, payload) {
+    const resp = await fetch(`/api/v1/cases/${encodeURIComponent(cid)}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      alert(err.error || 'Failed to update case workflow.');
+    }
+  }
+</script>
+{% endblock %}

@@ -170,6 +170,124 @@ class IncidentScorer:
             "asset_criticality": self.w_ac * self._score_asset_criticality(incident, asset_tags or {}),
         }
 
+    def explain(
+        self,
+        incident: Incident,
+        asset_tags: dict[str, list[str]] | None = None,
+    ) -> dict[str, Any]:
+        """Produce a transparent, itemized risk-score breakdown for analysts."""
+        tags = asset_tags or {}
+        contribs = self.contributions(incident, tags)
+        total = max(0.0, min(1.0, sum(contribs.values())))
+        score_100 = round(total * 100, 1)
+
+        covered_tactics = [t for t in KILL_CHAIN_TACTICS if t in incident.tactics]
+        kc_pts = round(contribs["kill_chain"] * 100, 1)
+        td_pts = round(contribs["technique_diversity"] * 100, 1)
+        pe_pts = round(contribs["privilege_escalation"] * 100, 1)
+        ac_pts = round(contribs["asset_criticality"] * 100, 1)
+
+        # Inspect privilege drivers
+        priv_drivers: list[str] = []
+        priv_techs = sorted(t for t in incident.techniques if t.startswith(_PRIV_ESC_TECHNIQUE_PREFIXES))
+        if priv_techs:
+            priv_drivers.append(f"Priv-esc/cred techniques ({', '.join(priv_techs)})")
+        if "privilege_escalation" in incident.tactics:
+            priv_drivers.append("Privilege escalation tactic present")
+        max_sev = max((a.severity for a in incident.alerts), default=Severity.INFO)
+        if max_sev >= Severity.HIGH:
+            priv_drivers.append(f"High-severity telemetry ({max_sev.value})")
+        priv_users = sorted(u for u in incident.users if any(pat in u.lower() for pat in _HIGH_PRIV_PATTERNS))
+        if priv_users:
+            priv_drivers.append(f"Privileged accounts ({', '.join(priv_users)})")
+
+        # Inspect asset criticality driver
+        top_host = "None"
+        top_crit = 0.0
+        top_reason = "No host metadata"
+        for host in sorted(incident.hosts):
+            h_tags = tags.get(host, [])
+            if h_tags:
+                for tag in h_tags:
+                    crit = self.asset_criticality_map.get(tag.lower(), 0.0)
+                    if crit >= top_crit:
+                        top_crit, top_host, top_reason = crit, host, f"tag '{tag}'"
+            else:
+                hl = host.lower()
+                if "dc" in hl or "domain" in hl:
+                    crit, reason = 1.0, "domain controller tier-0 convention"
+                elif "admin" in hl:
+                    crit, reason = 0.8, "admin workstation convention"
+                elif "srv" in hl or "server" in hl or "fs" in hl:
+                    crit, reason = 0.6, "server naming convention"
+                else:
+                    crit, reason = 0.4, "standard workstation baseline"
+                if crit >= top_crit:
+                    top_crit, top_host, top_reason = crit, host, reason
+
+        # Summarize graph evidence types (pure provenance context, not additive points)
+        edges = (incident.evidence_graph or {}).get("edges", [])
+        evidence_counts: dict[str, int] = {}
+        for edge in edges:
+            link_type = str((edge.get("data") or {}).get("link_type") or "co_occurrence")
+            evidence_counts[link_type] = evidence_counts.get(link_type, 0) + 1
+
+        factors = [
+            {
+                "key": "kill_chain",
+                "label": "Multi-stage kill-chain activity",
+                "points": kc_pts,
+                "max_points": round(self.w_kc * 100, 1),
+                "weight": self.w_kc,
+                "raw_score": round(self._score_kill_chain(incident), 4),
+                "detail": (
+                    f"{len(covered_tactics)} of {len(KILL_CHAIN_TACTICS)} stages observed: "
+                    f"{', '.join(covered_tactics) if covered_tactics else 'none'}"
+                ),
+            },
+            {
+                "key": "technique_diversity",
+                "label": "Technique diversity",
+                "points": td_pts,
+                "max_points": round(self.w_td * 100, 1),
+                "weight": self.w_td,
+                "raw_score": round(self._score_technique_diversity(incident), 4),
+                "detail": (
+                    f"{len(incident.techniques)} unique technique(s) "
+                    f"(normalized against {self.max_techniques}): "
+                    f"{', '.join(sorted(incident.techniques)) or 'none'}"
+                ),
+            },
+            {
+                "key": "privilege_escalation",
+                "label": "Privileged account & escalation involvement",
+                "points": pe_pts,
+                "max_points": round(self.w_pe * 100, 1),
+                "weight": self.w_pe,
+                "raw_score": round(self._score_priv_esc(incident), 4),
+                "detail": "; ".join(priv_drivers) if priv_drivers else "No privileged indicators triggered",
+            },
+            {
+                "key": "asset_criticality",
+                "label": "Critical asset involvement",
+                "points": ac_pts,
+                "max_points": round(self.w_ac * 100, 1),
+                "weight": self.w_ac,
+                "raw_score": round(self._score_asset_criticality(incident, tags), 4),
+                "detail": f"Peak asset '{top_host}' ({top_reason})" if incident.hosts else top_reason,
+            },
+        ]
+
+        return {
+            "incident_id": incident.incident_id,
+            "score": round(total, 4),
+            "score_100": score_100,
+            "severity": self.classify_severity(total),
+            "factors": factors,
+            "evidence_summary": evidence_counts,
+            "blast_radius": incident.blast_radius or self.compute_blast_radius(incident),
+        }
+
     def classify_severity(self, score: float) -> str:
         """Map a numeric score to a severity label.
 

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Settings — AEGIS{% endblock %}
+{% block page_title %}Platform Administration, PostgreSQL, Retention &amp; Backup{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">⚙ Runtime, Retention &amp; Scheduler Configuration</div></div>
+    <form onsubmit="event.preventDefault(); saveSettings();">
+      <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Storage Backend</label>
+      <select id="cfg-backend" style="margin-bottom:8px;">
+        <option value="sqlite" {% if settings.storage_backend == 'sqlite' %}selected{% endif %}>Embedded SQLite ({{ db_path }})</option>
+        <option value="postgresql" {% if settings.storage_backend == 'postgresql' %}selected{% endif %}>PostgreSQL 16+ Enterprise</option>
+      </select>
+      <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">PostgreSQL DSN (optional production target)</label>
+      <input type="text" id="cfg-pg" value="{{ settings.postgres_dsn }}" placeholder="postgresql://aegis:secret@postgres:5432/aegis" style="margin-bottom:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Data Retention (days)</label>
+          <input type="number" id="cfg-retention" value="{{ settings.retention_days }}" min="1" max="3650">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Scheduled Import Interval (min)</label>
+          <input type="number" id="cfg-sched" value="{{ settings.scheduled_import_interval_min }}" min="1" max="1440">
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;margin:10px 0;font-size:0.78rem;">
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cfg-sched-en" {% if settings.scheduled_import_enabled %}checked{% endif %} style="width:auto;"> Enable Scheduled Connector Sync</label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Save Platform Settings</button>
+      <div id="cfg-msg" style="margin-top:8px;font-size:0.76rem;"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div class="card-title">💾 Backup, Recovery &amp; Retention Enforcement</div></div>
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px;">
+      Export full platform state (cases, notes, workflows, RBAC, threat intel, simulator results) or run data retention pruning.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <a href="/api/v1/admin/backup" class="btn btn-primary btn-sm">⬇ Export Platform Backup JSON</a>
+      <button type="button" onclick="runRetention(true)" class="btn btn-secondary btn-sm">🔍 Preview Retention Purge (Dry-Run)</button>
+      <button type="button" onclick="runRetention(false)" class="btn btn-danger btn-sm">🧹 Enforce Retention Purge</button>
+    </div>
+    <div id="ret-msg" class="mono" style="font-size:0.74rem;color:var(--accent-cyan);margin-bottom:12px;"></div>
+
+    <div style="border-top:1px solid var(--border-subtle);padding-top:10px;">
+      <label style="display:block;font-size:0.74rem;font-weight:600;margin-bottom:4px;">Restore from Backup JSON:</label>
+      <div style="display:flex;gap:8px;">
+        <input type="file" id="restore-file" accept=".json">
+        <button type="button" onclick="restoreBackup()" class="btn btn-emerald btn-sm">Restore</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">🐘 PostgreSQL Schema DDL (<code>deploy/postgres_schema.sql</code> &amp; <code>docker-compose.yml</code>)</div></div>
+  <pre class="mono" style="background:#0B1120;padding:12px;border-radius:8px;font-size:0.74rem;max-height:260px;overflow:auto;">{{ postgres_ddl }}</pre>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function saveSettings() {
+    const resp = await fetch('/api/v1/admin/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storage_backend: document.getElementById('cfg-backend').value,
+        postgres_dsn: document.getElementById('cfg-pg').value,
+        retention_days: Number(document.getElementById('cfg-retention').value),
+        scheduled_import_interval_min: Number(document.getElementById('cfg-sched').value),
+        scheduled_import_enabled: document.getElementById('cfg-sched-en').checked
+      })
+    });
+    const d = await resp.json();
+    const el = document.getElementById('cfg-msg');
+    el.style.color = resp.ok ? 'var(--accent-emerald)' : 'var(--accent-rose)';
+    el.textContent = resp.ok ? '✔ Settings saved.' : ('✖ ' + d.error);
+  }
+  async function runRetention(dryRun) {
+    const resp = await fetch('/api/v1/admin/retention', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dry_run: dryRun, days: Number(document.getElementById('cfg-retention').value) })
+    });
+    const d = await resp.json();
+    document.getElementById('ret-msg').textContent = resp.ok ? JSON.stringify(d.report) : d.error;
+  }
+  async function restoreBackup() {
+    const f = document.getElementById('restore-file').files[0];
+    if (!f) return;
+    const backup = JSON.parse(await f.text());
+    const resp = await fetch('/api/v1/admin/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ backup })
+    });
+    const d = await resp.json();
+    document.getElementById('ret-msg').textContent = resp.ok ? ('Restored: ' + JSON.stringify(d.counts)) : d.error;
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Correlation Experiments — AEGIS{% endblock %}
+{% block page_title %}Correlation Experimentation Laboratory{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🧬 Strategy Experiment Runner (Time vs Entity vs Lineage vs Graph vs Combined AEGIS)</div>
+    <span class="badge badge-info">Real Runtime &amp; tracemalloc RAM Measurement</span>
+  </div>
+
+  <form onsubmit="event.preventDefault(); runExperiment();" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end;">
+    <div>
+      <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Benchmark / Telemetry Dataset</label>
+      <select id="exp-dataset">
+        <option value="benchmark_v1" selected>Labeled Benchmark v1 (8 alerts, 3 ground-truth cases)</option>
+        <option value="mixed">Mixed Campaign (20 Attack Chain + 2 Benign Admin alerts)</option>
+        <option value="full_attack_chain">Full Multi-Stage Attack Chain (20 alerts)</option>
+        <option value="otrf_sample">OTRF Public Security Dataset Sample</option>
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Window (minutes)</label>
+      <input type="number" id="exp-window" value="30" min="1" max="10080">
+    </div>
+    <div>
+      <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:5px;">Inactivity Gap (min)</label>
+      <input type="number" id="exp-gap" value="10" min="1" max="10080">
+    </div>
+    <button type="submit" id="btn-run-exp" class="btn btn-primary">▶ Compare All 5 Strategies</button>
+  </form>
+</div>
+
+<div id="exp-results" class="card" style="display:none;">
+  <div class="card-header">
+    <div class="card-title" id="exp-title">Experiment Results</div>
+    <span class="mono" id="exp-meta" style="font-size:0.76rem;color:var(--text-dim);"></span>
+  </div>
+
+  <div style="overflow-x:auto;margin-bottom:18px;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Correlation Strategy</th>
+          <th>Incidents</th>
+          <th>Noise Red.</th>
+          <th>False Merges</th>
+          <th>False Splits</th>
+          <th>Precision</th>
+          <th>Recall</th>
+          <th>F1</th>
+          <th>Purity</th>
+          <th>Runtime (ms)</th>
+          <th>Peak RAM (KB)</th>
+        </tr>
+      </thead>
+      <tbody id="exp-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:0;">
+    <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:12px;">
+      <strong style="font-size:0.8rem;display:block;margin-bottom:10px;">F1 Score &amp; Noise Reduction Comparison</strong>
+      <div id="chart-accuracy"></div>
+    </div>
+    <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:12px;">
+      <strong style="font-size:0.8rem;display:block;margin-bottom:10px;">Execution Latency &amp; Memory Footprint</strong>
+      <div id="chart-perf"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🗂 Saved Experiment Archive ({{ history|length }})</div>
+  </div>
+  {% if history %}
+    <table class="data-table">
+      <thead><tr><th>Timestamp</th><th>Dataset</th><th>Window / Gap</th><th>AEGIS Incidents</th><th>AEGIS F1</th><th>Runtime</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+          {% set combined = (h.results.strategies|selectattr('strategy', 'equalto', 'combined_aegis')|list)[0] if h.results.strategies else {} %}
+          <tr>
+            <td class="mono" style="font-size:0.74rem;">{{ h.created_at[:19] }}</td>
+            <td>{{ h.dataset_name }}</td>
+            <td class="mono">{{ h.config.window_minutes }}m / {{ h.config.gap_minutes }}m</td>
+            <td class="mono">{{ combined.get('incidents', '-') }}</td>
+            <td class="mono">{{ combined.get('f1') if combined.get('f1') is not none else '-' }}</td>
+            <td class="mono">{{ combined.get('elapsed_ms', '-') }} ms</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="color:var(--text-dim);text-align:center;padding:24px;">Run your first multi-strategy correlation comparison above to record benchmark measurements.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fmtOpt = (v, suffix='') => (v === null || v === undefined) ? '—' : (v + suffix);
+  const fmtPct = v => (v === null || v === undefined) ? '—' : (v * 100).toFixed(1) + '%';
+
+  async function runExperiment() {
+    const btn = document.getElementById('btn-run-exp');
+    btn.disabled = true;
+    btn.textContent = '⏳ Benchmarking 5 Strategies...';
+    try {
+      const resp = await fetch('/api/v1/experiments/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dataset_preset: document.getElementById('exp-dataset').value,
+          window_minutes: Number(document.getElementById('exp-window').value),
+          gap_minutes: Number(document.getElementById('exp-gap').value)
+        })
+      });
+      const d = await resp.json();
+      if (!resp.ok) { alert(d.error || 'Experiment failed'); return; }
+      renderExperiment(d.report);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Compare All 5 Strategies';
+    }
+  }
+
+  function renderExperiment(report) {
+    document.getElementById('exp-results').style.display = 'block';
+    document.getElementById('exp-title').textContent = 'Results: ' + report.dataset_name;
+    document.getElementById('exp-meta').textContent =
+      `${report.alert_count} alerts • Window ${report.window_minutes}m / Gap ${report.gap_minutes}m` +
+      (report.has_ground_truth ? ` • Ground Truth: ${report.ground_truth_incidents} incident(s)` : ' • Unlabeled');
+
+    const tbody = document.getElementById('exp-tbody');
+    tbody.innerHTML = '';
+    const accBox = document.getElementById('chart-accuracy');
+    const perfBox = document.getElementById('chart-perf');
+    accBox.innerHTML = '';
+    perfBox.innerHTML = '';
+    const maxTime = Math.max(...report.strategies.map(s => s.elapsed_ms), 0.1);
+
+    report.strategies.forEach(s => {
+      const isAegis = s.strategy === 'combined_aegis';
+      const tr = document.createElement('tr');
+      if (isAegis) tr.style.background = 'rgba(56, 189, 248, 0.1)';
+      tr.innerHTML = `
+        <td><strong style="color:${isAegis ? 'var(--accent-cyan)' : 'var(--text-main)'}">${escapeText(s.label)}</strong></td>
+        <td class="mono">${s.incidents}</td>
+        <td class="mono">${s.noise_reduction_pct}%</td>
+        <td class="mono">${fmtOpt(s.false_merges)}</td>
+        <td class="mono">${fmtOpt(s.false_splits)}</td>
+        <td class="mono">${fmtPct(s.precision)}</td>
+        <td class="mono">${fmtPct(s.recall)}</td>
+        <td class="mono"><strong>${fmtPct(s.f1)}</strong></td>
+        <td class="mono">${fmtPct(s.purity)}</td>
+        <td class="mono">${s.elapsed_ms}</td>
+        <td class="mono">${s.peak_memory_kb}</td>
+      `;
+      tbody.appendChild(tr);
+
+      const barPct = s.f1 != null ? (s.f1 * 100).toFixed(0) : s.noise_reduction_pct;
+      accBox.innerHTML += `
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.74rem;"><span>${escapeText(s.label)}</span><span class="mono">${s.f1 != null ? 'F1 ' + (s.f1*100).toFixed(1) + '%' : s.noise_reduction_pct + '% NR'}</span></div>
+          <div style="height:8px;background:var(--bg-base);border-radius:4px;overflow:hidden;"><div style="width:${barPct}%;height:100%;background:${isAegis ? '#10B981' : '#38BDF8'};"></div></div>
+        </div>
+      `;
+
+      const latPct = Math.max(5, Math.min(100, (s.elapsed_ms / maxTime) * 100)).toFixed(0);
+      perfBox.innerHTML += `
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.74rem;"><span>${escapeText(s.label)}</span><span class="mono">${s.elapsed_ms} ms · ${s.peak_memory_kb} KB</span></div>
+          <div style="height:8px;background:var(--bg-base);border-radius:4px;overflow:hidden;"><div style="width:${latPct}%;height:100%;background:#8B5CF6;"></div></div>
+        </div>
+      `;
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const preset = new URLSearchParams(window.location.search).get('preset');
+    if (preset && [...document.getElementById('exp-dataset').options].some(o => o.value === preset)) {
+      document.getElementById('exp-dataset').value = preset;
+    }
+    runExperiment();
+  });
+</script>
+{% endblock %}

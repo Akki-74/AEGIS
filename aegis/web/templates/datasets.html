@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Dataset Library — AEGIS{% endblock %}
+{% block page_title %}Research Laboratory · Telemetry Dataset Library{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  {% for ds in datasets %}
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">{{ ds.title }}</div>
+          <div class="mono" style="font-size:0.72rem;color:var(--text-dim);margin-top:2px;">{{ ds.path }}</div>
+        </div>
+        <span class="badge badge-low">{{ ds.count }} Records</span>
+      </div>
+      <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px;">{{ ds.description }}</p>
+      {% if ds.preview %}
+        <details style="margin-bottom:12px;">
+          <summary style="cursor:pointer;font-size:0.76rem;color:var(--accent-cyan);">Preview Schema Sample</summary>
+          <pre class="mono" style="background:#0B1120;padding:10px;border-radius:6px;font-size:0.72rem;max-height:180px;overflow:auto;margin-top:6px;">{{ ds.preview }}</pre>
+        </details>
+      {% endif %}
+      <div style="display:flex;gap:8px;">
+        <a href="{{ url_for('experiments_page') }}?preset={{ ds.id }}" class="btn btn-primary btn-sm">Run Correlation Experiment →</a>
+        <a href="{{ url_for('correlate_page') }}" class="btn btn-secondary btn-sm">Open Replay Studio</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

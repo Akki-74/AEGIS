@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Case Reports — AEGIS{% endblock %}
+{% block page_title %}Professional Investigation Dossiers (PDF &amp; HTML){% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📄 Case Reports &amp; Portable Bundles ({{ cases|length }})</div>
+  </div>
+  {% if cases %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Case ID</th>
+          <th>Severity &amp; Score</th>
+          <th>Status &amp; Assignee</th>
+          <th>Scope Summary</th>
+          <th>Export Options</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+          <tr>
+            <td class="mono" style="color:var(--accent-cyan);font-weight:700;">{{ c.incident_id[:16] }}</td>
+            <td><span class="badge badge-{{ c.severity }}">{{ c.severity }}</span> <strong class="mono">{{ (c.score * 100)|round(1) }}/100</strong></td>
+            <td><span class="badge badge-{{ c.workflow.status }}">{{ c.workflow.status }}</span> {{ c.workflow.assigned_analyst or 'Unassigned' }}</td>
+            <td style="font-size:0.78rem;">{{ c.hosts|length }} hosts · {{ c.users|length }} users · {{ c.techniques|length }} techniques</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a href="{{ url_for('api_case_report', cid=c.incident_id, format='pdf') }}" class="btn btn-primary btn-sm">Download PDF</a>
+                <a href="{{ url_for('api_case_report', cid=c.incident_id, format='html') }}" target="_blank" class="btn btn-secondary btn-sm">Preview HTML</a>
+                <a href="{{ url_for('api_case_report', cid=c.incident_id, format='html', download='1') }}" class="btn btn-secondary btn-sm">Download HTML</a>
+                <a href="/api/v1/cases/{{ c.incident_id }}/export" class="btn btn-secondary btn-sm">JSON Bundle</a>
+                <a href="/api/v1/cases/{{ c.incident_id }}/export?redact=1" class="btn btn-secondary btn-sm">Redacted JSON</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="padding:36px;text-align:center;color:var(--text-muted);">No cases stored yet. Replay telemetry to generate investigation dossiers.</div>
+  {% endif %}
+</div>
+{% endblock %}

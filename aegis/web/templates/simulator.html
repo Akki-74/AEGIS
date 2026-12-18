@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block title %}Triage Simulator — AEGIS{% endblock %}
+{% block page_title %}Analyst Investigation &amp; Time-to-Triage (TTT) Simulator{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">⏱ Launch Timed Triage Scenario</div>
+    <div class="mono" style="font-size:1.05rem;font-weight:800;color:var(--accent-cyan);" id="sim-clock">00:00.0</div>
+  </div>
+  <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end;">
+    <div>
+      <label style="display:block;font-size:0.74rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;">Labeled Scenario</label>
+      <select id="sim-scenario">
+        {% for s in scenarios %}
+          <option value="{{ s.id }}">[{{ s.difficulty }}] {{ s.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:0.74rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;">Investigation Mode</label>
+      <select id="sim-mode">
+        <option value="aegis_graph">AEGIS Interactive Attack Graph</option>
+        <option value="manual_query">Manual Telemetry Search (Baseline)</option>
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:0.74rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;">Participant ID</label>
+      <input type="text" id="sim-participant" value="{{ current_actor }}" placeholder="e.g. analyst_01">
+    </div>
+    <button type="button" onclick="startSim()" class="btn btn-primary" id="btn-sim-start">▶ Start Clock &amp; Release Evidence</button>
+  </div>
+</div>
+
+<!-- Active Simulation Workspace -->
+<div id="sim-workspace" style="display:none;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title" id="sim-active-title">Scenario Briefing</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;" id="sim-active-desc"></div>
+      </div>
+      <span class="badge badge-high" id="sim-active-mode">AEGIS_GRAPH</span>
+    </div>
+
+    <!-- Workspace Panes -->
+    <div id="sim-graph-pane" style="display:none;margin-bottom:14px;">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;">
+        <div style="background:#0B1120;border:1px solid var(--border-strong);border-radius:8px;height:380px;position:relative;">
+          <div id="sim-cy" style="width:100%;height:100%;"></div>
+        </div>
+        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:12px;height:380px;overflow-y:auto;" id="sim-graph-sidebar"></div>
+      </div>
+    </div>
+
+    <div id="sim-manual-pane" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:0.82rem;">Raw Searchable Telemetry (<span id="sim-event-count">0</span> records)</strong>
+        <input type="search" id="sim-log-filter" oninput="filterSimLogs(this.value)" placeholder="Filter logs by host, user, image, command line, technique..." style="width:360px;">
+      </div>
+      <div style="max-height:310px;overflow:auto;border:1px solid var(--border-subtle);border-radius:8px;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Time</th><th>Host</th><th>User</th><th>Event</th><th>Image / Command Line</th><th>Process GUID</th></tr></thead>
+          <tbody id="sim-log-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Submission Form -->
+    <form onsubmit="event.preventDefault(); submitSimFindings();" style="background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:8px;padding:14px;">
+      <strong style="font-size:0.86rem;display:block;margin-bottom:10px;color:var(--accent-cyan);">Submit Investigation Findings (Clock Stops on Submit)</strong>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.72rem;color:var(--text-muted);">Initiating / Root Process</label>
+          <input type="text" id="ans-root" oninput="markRootCheckpoint()" placeholder="e.g. mshta.exe or job.exe" required>
+        </div>
+        <div>
+          <label style="font-size:0.72rem;color:var(--text-muted);">Affected Hosts (comma-separated)</label>
+          <input type="text" id="ans-hosts" placeholder="WORKSTATION01.corp.local, SERVER01..." required>
+        </div>
+        <div>
+          <label style="font-size:0.72rem;color:var(--text-muted);">Primary ATT&amp;CK Technique</label>
+          <input type="text" id="ans-tech" placeholder="e.g. T1218.005 or T1003.001" required>
+        </div>
+        <div>
+          <label style="font-size:0.72rem;color:var(--text-muted);">Verdict</label>
+          <select id="ans-verdict">
+            <option value="true_incident">True Intrusion Incident</option>
+            <option value="false_positive">Benign / False Positive</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:0.75rem;color:var(--text-dim);" id="sim-hint-box"></div>
+        <button type="submit" class="btn btn-emerald">✔ Submit Findings &amp; Grade</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="sim-grade-box" class="card" style="display:none;"></div>
+
+<!-- Paired TTT Leaderboard & History -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🏆 Measured Time-to-Triage (TTT) Speedup &amp; Completed Trials</div>
+    <span class="mono" style="font-size:0.76rem;color:var(--text-dim);">{{ ttt_summary.paired_count }} Paired Evaluations • {{ attempts|length }} Total Runs</span>
+  </div>
+  {% if ttt_summary.methods %}
+    <table class="data-table" style="margin-bottom:14px;">
+      <thead><tr><th>Method</th><th>Trials</th><th>Mean Root Time (s)</th><th>Mean Full Triage (s)</th><th>Mean Accuracy</th><th>Speedup</th></tr></thead>
+      <tbody>
+        {% for m in ttt_summary.methods %}
+          <tr>
+            <td class="mono" style="font-weight:700;color:var(--accent-cyan);">{{ m.method }}</td>
+            <td class="mono">{{ m.trials }}</td>
+            <td class="mono">{{ m.mean_root_cause_s|round(1) }}s</td>
+            <td class="mono">{{ m.mean_total_time_s|round(1) }}s</td>
+            <td class="mono">{{ (m.mean_accuracy * 100)|round(1) }}%</td>
+            <td class="mono"><strong>{{ m.triage_speedup }}×</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if attempts %}
+    <table class="data-table">
+      <thead><tr><th>Time</th><th>Participant</th><th>Scenario</th><th>Mode</th><th>Duration</th><th>Accuracy</th></tr></thead>
+      <tbody>
+        {% for a in attempts[:10] %}
+          <tr>
+            <td class="mono" style="font-size:0.72rem;">{{ a.created_at[:19] }}</td>
+            <td class="mono">{{ a.participant }}</td>
+            <td>{{ a.scenario_id }}</td>
+            <td><span class="badge badge-info">{{ a.mode }}</span></td>
+            <td class="mono">{{ a.total_seconds|round(1) }}s</td>
+            <td class="mono"><strong>{{ (a.accuracy * 100)|round(1) }}%</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="color:var(--text-dim);text-align:center;padding:20px;">Complete both <code>manual_query</code> and <code>aegis_graph</code> runs for any scenario above to measure your personal speedup.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let simStartMs = 0;
+  let simRootSeconds = null;
+  let simStartedAt = '';
+  let simTimer = null;
+  let simEvents = [];
+  let simCy = null;
+
+  function markRootCheckpoint() {
+    if (simRootSeconds === null && simStartMs > 0) {
+      simRootSeconds = (performance.now() - simStartMs) / 1000.0;
+    }
+  }
+
+  async function startSim() {
+    const scenarioId = document.getElementById('sim-scenario').value;
+    const mode = document.getElementById('sim-mode').value;
+    const resp = await fetch('/api/v1/simulator/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario_id: scenarioId, mode })
+    });
+    const d = await resp.json();
+    if (!resp.ok) { alert(d.error || 'Could not start simulation'); return; }
+
+    document.getElementById('sim-workspace').style.display = 'block';
+    document.getElementById('sim-grade-box').style.display = 'none';
+    document.getElementById('sim-active-title').textContent = d.scenario.title;
+    document.getElementById('sim-active-desc').textContent = d.scenario.description;
+    document.getElementById('sim-active-mode').textContent = mode.toUpperCase();
+    document.getElementById('sim-hint-box').textContent = 'Tip: ' + (d.scenario.hints[0] || '');
+    document.getElementById('ans-root').value = '';
+    document.getElementById('ans-hosts').value = '';
+    document.getElementById('ans-tech').value = '';
+
+    simEvents = d.searchable_events || [];
+    document.getElementById('sim-event-count').textContent = simEvents.length;
+    renderSimLogs(simEvents);
+
+    if (mode === 'aegis_graph' && d.bundles && d.bundles.length) {
+      document.getElementById('sim-graph-pane').style.display = 'block';
+      renderSimGraph(d.bundles[0], d.score_explanations);
+    } else {
+      document.getElementById('sim-graph-pane').style.display = 'none';
+    }
+
+    simStartedAt = d.started_at;
+    simStartMs = performance.now();
+    simRootSeconds = null;
+    if (simTimer) clearInterval(simTimer);
+    simTimer = setInterval(() => {
+      const elapsed = (performance.now() - simStartMs) / 1000.0;
+      const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const secs = (elapsed % 60).toFixed(1).padStart(4, '0');
+      document.getElementById('sim-clock').textContent = `${mins}:${secs}`;
+    }, 100);
+  }
+
+  function renderSimLogs(rows) {
+    const tbody = document.getElementById('sim-log-tbody');
+    tbody.innerHTML = '';
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="mono">${r.index}</td>
+        <td class="mono" style="font-size:0.7rem;">${escapeText(String(r.timestamp).slice(0,19))}</td>
+        <td>${escapeText(r.hostname)}</td>
+        <td>${escapeText(r.username)}</td>
+        <td>${escapeText(r.rule_name)} ${r.technique ? '(' + escapeText(r.technique) + ')' : ''}</td>
+        <td class="mono" style="font-size:0.7rem;word-break:break-all;">${escapeText(r.image)} ${escapeText(r.command_line)}</td>
+        <td class="mono" style="font-size:0.68rem;">${escapeText(r.process_guid)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function filterSimLogs(q) {
+    const s = q.trim().toLowerCase();
+    if (!s) { renderSimLogs(simEvents); return; }
+    renderSimLogs(simEvents.filter(r => JSON.stringify(r).toLowerCase().includes(s)));
+  }
+
+  function renderSimGraph(bundle, explanations) {
+    const sidebar = document.getElementById('sim-graph-sidebar');
+    const inc = bundle.incident;
+    const exp = (explanations && explanations[inc.incident_id]) || {};
+    let html = `<div style="margin-bottom:8px;"><strong>Top Correlated Case (${Math.round(inc.score*100)}/100 ${escapeText(inc.severity.toUpperCase())})</strong></div>`;
+    html += `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">Hosts: <strong>${escapeText(inc.hosts.join(', '))}</strong><br>Techniques: <span class="mono">${escapeText(inc.techniques.join(', '))}</span></div>`;
+    if (exp.factors) {
+      exp.factors.forEach(f => {
+        html += `<div style="font-size:0.72rem;margin-bottom:4px;">+${f.points} ${escapeText(f.label)}</div>`;
+      });
+    }
+    html += '<hr style="border-color:var(--border-subtle);margin:8px 0;"><strong style="font-size:0.75rem;">Timeline Events</strong>';
+    (bundle.timeline || []).forEach(ev => {
+      html += `<div style="font-size:0.72rem;margin-top:5px;">• <span class="mono">${escapeText(String(ev.timestamp).slice(11,19))}</span> ${escapeText(ev.rule_name)} (${escapeText(ev.hostname)})</div>`;
+    });
+    sidebar.innerHTML = html;
+
+    const elements = [];
+    const NODE_COLORS = { host:'#4A90D9', process:'#27AE60', user:'#E67E22', logon_session:'#F39C12', ip:'#8E44AD' };
+    (bundle.graph.nodes || []).forEach(item => {
+      const n = item.data || item;
+      elements.push({ group: 'nodes', data: { id: n.id, label: n.label || n.id, color: NODE_COLORS[n.type] || '#64748B' } });
+    });
+    (bundle.graph.edges || []).forEach((item, idx) => {
+      const e = item.data || item;
+      elements.push({ group: 'edges', data: { id: e.id || ('se' + idx), source: e.source, target: e.target, label: e.label || '' } });
+    });
+    simCy = cytoscape({
+      container: document.getElementById('sim-cy'),
+      elements,
+      style: [
+        { selector: 'node', style: { 'background-color': 'data(color)', 'label': 'data(label)', 'color': '#F1F5F9', 'font-size': '9px', 'width': 24, 'height': 24 } },
+        { selector: 'edge', style: { 'width': 2, 'line-color': '#38BDF8', 'target-arrow-color': '#38BDF8', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'label': 'data(label)', 'font-size': '8px', 'color': '#94A3B8' } }
+      ],
+      layout: { name: 'dagre', rankDir: 'LR' }
+    });
+  }
+
+  async function submitSimFindings() {
+    if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    const totalSec = simStartMs ? Math.max(0.5, (performance.now() - simStartMs) / 1000.0) : 1.0;
+    const rootSec = simRootSeconds || totalSec * 0.7;
+
+    const resp = await fetch('/api/v1/simulator/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scenario_id: document.getElementById('sim-scenario').value,
+        mode: document.getElementById('sim-mode').value,
+        participant: document.getElementById('sim-participant').value,
+        started_at: simStartedAt,
+        root_seconds: rootSec,
+        total_seconds: totalSec,
+        root_process: document.getElementById('ans-root').value,
+        affected_hosts: document.getElementById('ans-hosts').value,
+        primary_technique: document.getElementById('ans-tech').value,
+        verdict: document.getElementById('ans-verdict').value
+      })
+    });
+    const d = await resp.json();
+    if (!resp.ok) { alert(d.error || 'Submission failed'); return; }
+    const g = d.grade;
+    const box = document.getElementById('sim-grade-box');
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="card-header">
+        <div class="card-title">📊 Simulation Evaluation — Accuracy: ${g.accuracy_pct}% in ${g.total_seconds}s</div>
+        <span class="badge ${g.accuracy >= 0.8 ? 'badge-resolved' : 'badge-medium'}">${escapeText(g.mode)}</span>
+      </div>
+      <div class="grid-4" style="margin-bottom:0;">
+        <div class="kpi-card"><div class="kpi-title">Initiating Process</div><div style="font-weight:700;color:${g.breakdown.root_process.correct ? 'var(--accent-emerald)' : 'var(--accent-rose)'};">${g.breakdown.root_process.correct ? '✔ CORRECT' : '✖ Expected: ' + escapeText(g.breakdown.root_process.expected)}</div></div>
+        <div class="kpi-card"><div class="kpi-title">Affected Hosts</div><div style="font-weight:700;">${Math.round(g.breakdown.affected_hosts.score*100)}% Match</div><div class="mono" style="font-size:0.7rem;color:var(--text-dim);">Expected: ${escapeText(g.breakdown.affected_hosts.expected.join(', '))}</div></div>
+        <div class="kpi-card"><div class="kpi-title">Primary Technique</div><div style="font-weight:700;color:${g.breakdown.primary_technique.correct ? 'var(--accent-emerald)' : 'var(--accent-rose)'};">${g.breakdown.primary_technique.correct ? '✔ MATCHED' : '✖ Expected: ' + escapeText(g.breakdown.primary_technique.accepted.join(' / '))}</div></div>
+        <div class="kpi-card"><div class="kpi-title">Time to Triage</div><div class="mono" style="font-weight:800;color:var(--accent-cyan);">${g.total_seconds}s</div></div>
+      </div>
+    `;
+  }
+</script>
+{% endblock %}

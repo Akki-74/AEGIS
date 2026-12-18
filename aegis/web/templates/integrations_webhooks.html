@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Webhooks &amp; Ticketing — AEGIS{% endblock %}
+{% block page_title %}External Ticketing, VANTAGE / REVENANT Adapters &amp; Webhooks{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🔗 Outbound Ticketing &amp; Platform Adapters ({{ webhooks|length }})</div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Integration</th><th>Contract Adapter</th><th>Target Endpoint</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for w in webhooks %}
+        <tr>
+          <td><strong>{{ w.name }}</strong></td>
+          <td class="mono" style="color:var(--accent-cyan);">{{ w.target_type|upper }}</td>
+          <td class="mono" style="font-size:0.74rem;">{{ w.url }}</td>
+          <td><span class="badge badge-info">{{ w.last_status }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📦 Versioned Adapter Contract Payloads (Redacted Summary Safe)</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select id="preview-target" onchange="updatePayloadPreview()" style="width:200px;">
+        <option value="jira">Jira Security Issue (v3)</option>
+        <option value="servicenow">ServiceNow SIR (v1)</option>
+        <option value="vantage">VANTAGE Adapter (v1)</option>
+        <option value="revenant">REVENANT DFIR Adapter (v1)</option>
+      </select>
+    </div>
+  </div>
+  {% if previews %}
+    <pre id="payload-preview" class="mono" style="background:#0B1120;padding:14px;border-radius:8px;font-size:0.76rem;max-height:360px;overflow:auto;">{{ previews.jira|tojson(indent=2) }}</pre>
+  {% else %}
+    <div style="color:var(--text-dim);padding:20px;text-align:center;">Correlate or import a case to inspect live versioned outbound payloads.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const PREVIEWS = {{ previews|tojson }};
+  function updatePayloadPreview() {
+    const t = document.getElementById('preview-target').value;
+    const pre = document.getElementById('payload-preview');
+    if (pre && PREVIEWS[t]) pre.textContent = JSON.stringify(PREVIEWS[t], null, 2);
+  }
+</script>
+{% endblock %}

@@ -153,11 +153,12 @@ The dense-session run reports candidate comparisons, runtime, and peak allocated
 
 | Location | Responsibility |
 |---|---|
-| [ingest](aegis/ingest) and [pipelines](aegis/pipelines) | File and search adapters, telemetry collection examples, and Sigma compilation |
-| [correlate](aegis/correlate) and [cases.py](aegis/cases.py) | Identity, evidence, clustering, risk scoring, and portable snapshots |
-| [workbench.py](aegis/workbench.py) and [web](aegis/web) | Transactional case storage, HTTP endpoints, and operations console |
-| [Site assets](sites/aegis-workbench/dist) | Investigation interface, synthetic examples, and browser replay worker |
-| [tests](tests) and [eval](aegis/eval) | Rule fixtures, integration checks, and reproducible benchmarks |
+| [ingest](aegis/ingest) and [pipelines](aegis/pipelines) | Multi-source telemetry adapters (Windows, Auditd, Zeek, Suricata), search connectors, and Sigma compilation |
+| [correlate](aegis/correlate) and [cases.py](aegis/cases.py) | Identity, causal/associative evidence, clustering, explainable risk scoring, and portable snapshots |
+| [workbench.py](aegis/workbench.py), [platform.py](aegis/platform.py), and [web](aegis/web) | Transactional case storage, RBAC, workflows, PDF/HTML reporting, and unified SecOps console |
+| [Site assets](sites/aegis-workbench/dist) | Browser investigation workbench, synthetic examples, and browser replay worker |
+| [tests](tests) and [eval](aegis/eval) | Rule fixtures, correlation experimentation lab, triage simulator, and reproducible benchmarks |
+| [Docker deployment](docker-compose.yml) and [PostgreSQL DDL](deploy/postgres_schema.sql) | Containerized multi-service deployment and production PostgreSQL schema |
 
 ```bash
 python -m pytest
@@ -173,6 +174,15 @@ After editing code shared with the browser, run `python scripts/build_browser_en
 Run `python -m aegis.cli pilot` to import a small labeled investigation through the cursor reader, reopen the case database, repeat an unacknowledged batch and verify the resulting case. It defaults to an offline fixture. Supply a dedicated HTTPS search index and your own original export and labels to exercise a live lab. Network and cloud inventories can annotate case entities, and a ticket adapter consumes the immutable revision feed. [Pilot and adapter commands](docs/pilot.md)
 
 Use `python -m aegis.cli measure-rules` for fixture results or pass a reviewed field corpus. The trial recorder captures elapsed time and answer accuracy from actual analyst submissions. [Field measurement commands](docs/pilot.md#field-measurements)
+
+## Security Operations & Research Platform Console
+
+Launch `python -m aegis.cli web` and open [the Operations Console overview](http://127.0.0.1:5000/dashboard) or run the stack with Docker Compose (`docker compose up --build`):
+
+- **Investigations (`/investigations/queue`, `/investigations/alerts`, `/incidents`, `/investigations/reports`)**: Case assignment & resolution workflows, multi-facet alert search, interactive Cytoscape attack graph with root-cause causal path tracing & timeline playback, explainable risk score breakdowns, and downloadable PDF & HTML case reports.
+- **Detection Engineering (`/rules`, `/rule-comparison`, `/detection/coverage`, `/detection/health`)**: Author, validate, version, and replay Sigma rules historically, compare rule versions before rollout, inspect the MITRE ATT&CK coverage heatmap, and monitor rule fixture/telemetry channel health alongside analyst false-positive feedback.
+- **Research Laboratory (`/research/datasets`, `/research/experiments`, `/metrics`, `/research/simulator`)**: Benchmark 5 correlation strategies (`time_based`, `entity_based`, `process_lineage`, `graph_based`, `combined_aegis`) on precision, recall, false merges/splits, runtime, and `tracemalloc` peak memory, and measure analyst accuracy and Time-to-Triage speedup inside the interactive Triage Simulator.
+- **Response, Integrations & Administration (`/playbooks`, `/response/history`, `/integrations/*`, `/admin/*`)**: Safe dry-run/approved containment playbooks, Windows/Linux Auditd/Zeek/Suricata normalization adapters, threat-intel IOC enrichment, Jira/ServiceNow/VANTAGE/REVENANT v1 payload adapters, RBAC roles, workspaces, PostgreSQL schema readiness, retention pruning, and JSON backups.
 
 ## License
 

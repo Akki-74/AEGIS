@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Alert Explorer — AEGIS{% endblock %}
+{% block page_title %}Advanced Alert Explorer &amp; False-Positive Feedback{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🔎 Multi-Facet Telemetry Search ({{ total_matches }} Matches)</div>
+  </div>
+  <form method="get" style="display:grid;grid-template-columns:repeat(4, 1fr);gap:10px;margin-bottom:12px;">
+    <input type="text" name="host" value="{{ filters.host }}" placeholder="Hostname (e.g. WORKSTATION01)">
+    <input type="text" name="user" value="{{ filters.user }}" placeholder="Username (e.g. victim)">
+    <input type="text" name="ip" value="{{ filters.ip }}" placeholder="IP Address (src or dest)">
+    <input type="text" name="process" value="{{ filters.process }}" placeholder="Process / Command / GUID">
+    <input type="text" name="technique" value="{{ filters.technique }}" placeholder="MITRE Technique (e.g. T1003.001)">
+    <select name="severity">
+      <option value="">All Severities</option>
+      {% for sv in ['critical', 'high', 'medium', 'low', 'info'] %}
+        <option value="{{ sv }}" {% if filters.severity == sv %}selected{% endif %}>{{ sv|upper }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="start" value="{{ filters.start }}" placeholder="Start ISO (2026-10-28T00:00:00)">
+    <div style="display:flex;gap:8px;">
+      <input type="text" name="end" value="{{ filters.end }}" placeholder="End ISO">
+      <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    </div>
+  </form>
+
+  {% if alerts %}
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Severity</th>
+            <th>Rule / Technique</th>
+            <th>Host &amp; User</th>
+            <th>Process / IP Evidence</th>
+            <th>FP Triage Feedback</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in alerts %}
+            <tr>
+              <td class="mono" style="font-size:0.72rem;white-space:nowrap;">{{ a.timestamp[:19] }}</td>
+              <td><span class="badge badge-{{ a.severity }}">{{ a.severity }}</span></td>
+              <td>
+                <div style="font-weight:600;font-size:0.8rem;">{{ a.rule_name }}</div>
+                <div class="mono" style="font-size:0.7rem;color:var(--accent-cyan);">{{ a.mitre_technique or a.mitre_tactic }} · Case {{ a.case_id[:8] }}</div>
+              </td>
+              <td>
+                <div style="font-size:0.78rem;">{{ a.hostname }}</div>
+                <div style="font-size:0.72rem;color:var(--text-muted);">{{ a.username or '-' }}</div>
+              </td>
+              <td class="mono" style="font-size:0.72rem;max-width:280px;word-break:break-all;">
+                {{ a.process_summary or a.ip_summary or '-' }}
+              </td>
+              <td>
+                <div style="display:flex;gap:4px;align-items:center;" id="fb-box-{{ a.alert_id }}">
+                  {% if a.feedback %}
+                    <span class="badge badge-info">{{ a.feedback.classification }}</span>
+                  {% else %}
+                    <button type="button" class="btn btn-emerald btn-sm" onclick="submitFeedback('{{ a.alert_id }}','{{ a.case_id }}','{{ a.rule_id }}','true_positive')">TP</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="submitFeedback('{{ a.alert_id }}','{{ a.case_id }}','{{ a.rule_id }}','false_positive')">FP</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="submitFeedback('{{ a.alert_id }}','{{ a.case_id }}','{{ a.rule_id }}','needs_tuning')">Tune</button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="padding:36px;text-align:center;color:var(--text-muted);">No alerts found matching filters.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function submitFeedback(alertId, caseId, ruleId, classification) {
+    let tuning = '';
+    if (classification === 'false_positive' || classification === 'needs_tuning') {
+      tuning = prompt('Document tuning decision or benign exclusion pattern (optional):') || '';
+    }
+    const resp = await fetch(`/api/v1/alerts/${encodeURIComponent(alertId)}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ case_id: caseId, rule_id: ruleId, classification, tuning_decision: tuning })
+    });
+    if (resp.ok) {
+      const box = document.getElementById('fb-box-' + alertId);
+      if (box) box.innerHTML = `<span class="badge badge-info">${escapeText(classification)}</span>`;
+    } else {
+      const err = await resp.json().catch(() => ({}));
+      alert(err.error || 'Could not record feedback');
+    }
+  }
+</script>
+{% endblock %}

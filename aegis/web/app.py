@@ -48,12 +48,17 @@ def create_app(
     app.config["AEGIS_CONFIG"] = config or AegisConfig()
     app.config["REPO_ROOT"] = root
 
-    from aegis.workbench import CaseStore
+    from aegis.platform import PlatformStore
+    from aegis.web.routes_platform import register_platform
     from aegis.web.workbench import register_workbench
+    from aegis.workbench import CaseStore
     store = CaseStore(app.config.get("AEGIS_DB") or os.environ.get("AEGIS_DB") or root / "reports/workbench.sqlite3")
+    pstore = PlatformStore(store.path)
+    app.config["PLATFORM_STORE"] = pstore
     log_dir = Path(app.config.get("AEGIS_LOG_DIR", root / "logs"))
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
     register_workbench(app, root, store)
+    register_platform(app, root, store, pstore)
 
     # ── Helper Loaders ──────────────────────────────────────────────────
 
@@ -157,25 +162,42 @@ def create_app(
 
     @app.route("/dashboard")
     def dashboard():
+        from aegis.eval.health import evaluate_rule_diagnostics
+
         incidents = _get_incidents()
         rules = _get_rules()
         playbooks = _get_playbooks()
         sessions = _get_sessions()
+        workflows = pstore.all_workflows()
 
         all_techniques = set()
         all_hosts = set()
         all_users = set()
         total_alerts = 0
+        status_counts = {"open": 0, "investigating": 0, "resolved": 0, "closed": 0}
+        sev_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+
         for inc in incidents:
             all_techniques.update(inc.get("techniques", []))
             all_hosts.update(inc.get("hosts", []))
             all_users.update(inc.get("users", []))
             total_alerts += inc.get("alert_count", len(inc.get("alerts", [])))
+            wf = workflows.get(inc.get("incident_id", ""), {"status": "open"})
+            status_counts[wf["status"]] = status_counts.get(wf["status"], 0) + 1
+            sev = str(inc.get("severity", "info")).lower()
+            sev_counts[sev] = sev_counts.get(sev, 0) + 1
+
+        diag = evaluate_rule_diagnostics(root, pstore.list_alert_feedback(), incidents)
 
         return render_template(
             "dashboard.html",
             active_tab="dashboard",
             incidents=incidents,
+            workflows=workflows,
+            status_counts=status_counts,
+            sev_counts=sev_counts,
+            diag_summary=diag["summary"],
+            telemetry_channels=diag["telemetry_channels"],
             rule_count=len(rules),
             playbook_count=len(playbooks),
             session_count=len(sessions),
@@ -187,7 +209,11 @@ def create_app(
         )
 
     @app.route("/incidents")
+    @app.route("/investigations/graph")
     def incidents_page():
+        from aegis.correlate.scoring import IncidentScorer
+        from aegis.ingest.adapters import match_case_iocs
+
         incidents = _get_incidents()
         selected_id = request.args.get("id")
         selected_inc = None
@@ -203,12 +229,26 @@ def create_app(
 
         graph_data: dict[str, Any] = {"nodes": [], "edges": []}
         timeline: list[dict[str, Any]] = []
+        score_explanation: dict[str, Any] | None = None
+        root_trace: dict[str, Any] = {"root_nodes": [], "path_nodes": [], "path_edges": [], "steps": []}
+        workflow: dict[str, Any] = {"status": "open", "assigned_analyst": "", "resolution_reason": "", "workspace": "default"}
+        ioc_matches: list[dict[str, Any]] = []
+        notes: list[dict[str, Any]] = []
+
         if selected_inc:
             try:
+                cid = selected_inc.get("incident_id", "")
                 inc_obj = Incident.from_dict(selected_inc)
                 builder = AttackGraphBuilder()
                 graph_data = builder.build(inc_obj)
                 timeline = builder.build_timeline(inc_obj)
+                score_explanation = IncidentScorer().explain(inc_obj)
+                root_trace = AttackGraphBuilder.trace_root_cause(graph_data, timeline)
+                workflow = pstore.get_workflow(cid)
+                bundle = store.bundle(cid)
+                if bundle:
+                    notes = bundle.get("notes", [])
+                ioc_matches = match_case_iocs({"incident": selected_inc, "graph": graph_data}, pstore.list_iocs())
             except Exception as e:
                 logger.error("Error building graph for incident: %s", e)
 
@@ -219,6 +259,13 @@ def create_app(
             selected_incident=selected_inc,
             graph_json=graph_data,
             timeline=timeline,
+            score_explanation=score_explanation,
+            root_trace=root_trace,
+            workflow=workflow,
+            ioc_matches=ioc_matches,
+            notes=notes,
+            users=pstore.list_users(),
+            workspaces=pstore.list_workspaces(),
         )
 
     @app.route("/correlate")
@@ -285,6 +332,8 @@ def create_app(
             rules=rules,
             selected_rule=selected_rule,
             compiled_query=compiled_query,
+            rule_versions=pstore.list_rule_versions(selected_rule["id"]) if selected_rule else [],
+            all_versions=pstore.list_rule_versions(),
         )
 
     @app.route("/playbooks")
@@ -311,12 +360,14 @@ def create_app(
         )
 
     @app.route("/sessions")
+    @app.route("/admin/audit")
     def sessions_page():
         sessions = _get_sessions()
         return render_template(
             "sessions.html",
             active_tab="sessions",
             sessions=sessions,
+            sqlite_audit=store.history(),
         )
 
     @app.route("/metrics")
@@ -342,6 +393,7 @@ def create_app(
             recordings=recordings,
             technique_map=all_techniques,
             total_rules=len(rules),
+            experiments=pstore.list_experiments(10),
         )
 
     # ── API Endpoints ───────────────────────────────────────────────────
@@ -449,6 +501,9 @@ def create_app(
         if any(type(req_data.get(k, False)) is not bool for k in ("dry_run", "allow_critical_target_override")):
             return jsonify(error="Invalid simulation settings"), 400
         dry_run = req_data.get("dry_run", True)
+        perm = "playbook_dry_run" if dry_run else "playbook_live"
+        if not pstore.has_permission(g.actor, perm):
+            return jsonify(error=f"Role '{pstore.get_role(g.actor)}' lacks permission '{perm}'."), 403
         approved_by = g.actor if not dry_run else None
         allow_critical = bool(req_data.get("allow_critical_target_override", False))
         incident_id = req_data.get("incident_id")
@@ -464,10 +519,22 @@ def create_app(
                 allow_critical_target_override=allow_critical,
                 incident_id=incident_id,
             )
+            plan_dict = plan.to_dict()
+            has_blocked = any(s.get("status") == "blocked" for s in plan_dict.get("step_results", []))
+            pstore.record_response(
+                actor=g.actor,
+                playbook_filename=filename,
+                incident_id=incident_id or "",
+                dry_run=dry_run,
+                approved_by=approved_by,
+                status="partial_blocked" if has_blocked else ("dry_run" if dry_run else "planned"),
+                targets={"hosts": hosts, "users": users},
+                plan=plan_dict,
+            )
             store.record(g.actor, "plan_preview", filename)
             return jsonify({
                 "status": "success",
-                "plan": plan.to_dict(),
+                "plan": plan_dict,
             })
         except PlaybookSafetyError as pse:
             return jsonify({

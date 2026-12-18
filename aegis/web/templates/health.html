@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Detection Health — AEGIS{% endblock %}
+{% block page_title %}Detection Health Monitoring &amp; Telemetry Pipeline Status{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-title">Healthy Rules</div>
+    <div class="kpi-value" style="color:var(--accent-emerald);">{{ diag.summary.healthy_rules }} / {{ diag.summary.total_rules }}</div>
+    <div class="kpi-sub">Valid YAML + ES DSL compiled + Fixtures passing</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Failing Rules</div>
+    <div class="kpi-value" style="color:{% if diag.summary.failing_rules %}var(--accent-rose){% else %}var(--accent-emerald){% endif %};">{{ diag.summary.failing_rules }}</div>
+    <div class="kpi-sub">Compile or unit fixture errors</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Tuning Required</div>
+    <div class="kpi-value" style="color:var(--accent-amber);">{{ diag.summary.needs_tuning_rules }}</div>
+    <div class="kpi-sub">Elevated analyst false-positive ratio</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Silent Data Sources</div>
+    <div class="kpi-value" style="color:var(--accent-amber);">{{ diag.summary.silent_channels }}</div>
+    <div class="kpi-sub">Expected channels with zero recent telemetry</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🩺 Rule Verification &amp; False-Positive Health</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr><th>Rule</th><th>Compile</th><th>Fixtures</th><th>FP Rate</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for r in diag.rules %}
+            <tr>
+              <td>
+                <a href="{{ url_for('rules_page', id=r.rule_id) }}" style="color:var(--accent-cyan);text-decoration:none;font-weight:600;">{{ r.title }}</a>
+                <div class="mono" style="font-size:0.68rem;color:var(--text-dim);">{{ r.rel_path }}</div>
+              </td>
+              <td>{% if r.compile_ok %}<span class="badge badge-resolved">OK</span>{% else %}<span class="badge badge-critical">ERR</span>{% endif %}</td>
+              <td>{% if r.fixtures_passed %}<span class="badge badge-resolved">PASS</span>{% else %}<span class="badge badge-medium">CHECK</span>{% endif %}</td>
+              <td class="mono">{{ r.fp_rate_pct }}%</td>
+              <td><span class="badge {% if r.health_status == 'healthy' %}badge-resolved{% elif r.health_status == 'failing' %}badge-critical{% else %}badge-medium{% endif %}">{{ r.health_status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">📡 Expected Telemetry Channels &amp; Silence Detection</div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Telemetry Source / Event ID</th><th>Status</th><th>Last Seen</th></tr>
+      </thead>
+      <tbody>
+        {% for ch in diag.telemetry_channels %}
+          <tr>
+            <td>
+              <div style="font-weight:600;">{{ ch.label }}</div>
+              <div class="mono" style="font-size:0.68rem;color:var(--text-dim);">{{ ch.channel }} (ID: {{ ch.event_id }})</div>
+            </td>
+            <td>
+              <span class="badge {% if ch.status == 'active' %}badge-resolved{% elif ch.status == 'idle_in_store' %}badge-low{% else %}badge-medium{% endif %}">
+                {{ ch.status.replace('_', ' ') }}
+              </span>
+            </td>
+            <td class="mono" style="font-size:0.72rem;color:var(--text-dim);">{{ ch.last_seen[:19] if ch.last_seen else 'No live store hits' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📝 Analyst False-Positive Feedback &amp; Tuning Decisions ({{ feedback|length }})</div>
+  </div>
+  {% if feedback %}
+    <table class="data-table">
+      <thead><tr><th>Time</th><th>Analyst</th><th>Rule ID</th><th>Verdict</th><th>Tuning Decision / Notes</th></tr></thead>
+      <tbody>
+        {% for fb in feedback %}
+          <tr>
+            <td class="mono" style="font-size:0.72rem;">{{ fb.created_at[:19] }}</td>
+            <td class="mono">{{ fb.analyst }}</td>
+            <td class="mono" style="font-size:0.72rem;">{{ fb.rule_id[:16] }}</td>
+            <td><span class="badge badge-info">{{ fb.classification }}</span></td>
+            <td>{{ fb.tuning_decision or fb.comment or '-' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="color:var(--text-dim);padding:20px;text-align:center;">No alert tuning feedback recorded yet. Classify alerts inside <a href="{{ url_for('alert_explorer_page') }}" style="color:var(--accent-cyan);">Alert Explorer</a>.</div>
+  {% endif %}
+</div>
+{% endblock %}

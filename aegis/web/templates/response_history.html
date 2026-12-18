@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Response History — AEGIS{% endblock %}
+{% block page_title %}Incident Response &amp; Containment Execution Ledger{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🛡 Playbook Execution &amp; Rollback History ({{ entries|length }})</div>
+    <a href="{{ url_for('playbooks_page') }}" class="btn btn-primary btn-sm">Open Playbook Runner →</a>
+  </div>
+  {% if entries %}
+    <table class="data-table">
+      <thead><tr><th>Timestamp</th><th>Playbook</th><th>Actor / Approver</th><th>Mode</th><th>Targets</th><th>Status</th><th>Recovery Plan</th></tr></thead>
+      <tbody>
+        {% for e in entries %}
+          <tr>
+            <td class="mono" style="font-size:0.72rem;">{{ e.created_at[:19] }}</td>
+            <td class="mono">{{ e.playbook_filename }}</td>
+            <td>{{ e.actor }}{% if e.approved_by %} (Approved: {{ e.approved_by }}){% endif %}</td>
+            <td><span class="badge {% if e.dry_run %}badge-low{% else %}badge-high{% endif %}">{{ 'DRY-RUN' if e.dry_run else 'LIVE PLAN' }}</span></td>
+            <td class="mono" style="font-size:0.72rem;">H: {{ e.targets.hosts|join(', ') or '-' }} · U: {{ e.targets.users|join(', ') or '-' }}</td>
+            <td><span class="badge badge-info">{{ e.status }}</span></td>
+            <td>
+              <details>
+                <summary style="cursor:pointer;font-size:0.74rem;color:var(--accent-cyan);">{{ e.plan.recovery_plan|length }} Rollback Step(s)</summary>
+                <ul style="font-size:0.72rem;padding-left:16px;margin-top:4px;">
+                  {% for r in e.plan.recovery_plan %}<li>{{ r }}</li>{% endfor %}
+                </ul>
+              </details>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="color:var(--text-dim);text-align:center;padding:30px;">No playbook executions recorded yet. Run a dry-run simulation from Playbooks.</div>
+  {% endif %}
+</div>
+{% endblock %}

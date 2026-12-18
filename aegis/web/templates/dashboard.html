@@ -1,34 +1,89 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard — AEGIS{% endblock %}
-{% block page_title %}Security Operations Dashboard{% endblock %}
+{% block page_title %}
+  <span>Security Operations Dashboard</span>
+  <button id="live-toggle" type="button" onclick="toggleLiveRefresh()" class="btn btn-secondary btn-sm" style="margin-left:10px;">
+    🔄 Live Auto-Refresh: <strong id="live-state" style="color:var(--accent-emerald);">ON</strong>
+  </button>
+{% endblock %}
 
 {% block content %}
 <div class="grid-4">
   <div class="kpi-card">
     <div class="kpi-title">Correlated Incidents</div>
-    <div class="kpi-value">{{ incidents|length }}</div>
+    <div class="kpi-value" id="kpi-incidents">{{ incidents|length }}</div>
     <div class="kpi-sub">
-      {% if incidents %}Top score: {{ (incidents[0].score * 100)|round(1) }}/100 [{{ incidents[0].severity|upper }}]{% else %}No incidents{% endif %}
+      {% if incidents %}Top score: {{ (incidents[0].score * 100)|round(1) }}/100 [{{ incidents[0].severity|upper }}]{% else %}No active incidents{% endif %}
     </div>
   </div>
 
   <div class="kpi-card">
     <div class="kpi-title">Detection Rules Active</div>
     <div class="kpi-value">{{ rule_count }}</div>
-    <div class="kpi-sub">13 Rules across 5 Tactics • 26 Unit Fixtures</div>
+    <div class="kpi-sub">{{ diag_summary.healthy_rules }} Healthy • {{ diag_summary.tested_coverage_pct }}% ATT&amp;CK Verified</div>
   </div>
 
   <div class="kpi-card">
-    <div class="kpi-title">Empirical Noise Reduction</div>
-    <div class="kpi-value" style="color: var(--accent-emerald);">90.9%</div>
-    <div class="kpi-sub">11.0:1 Alert-to-Incident Compression</div>
+    <div class="kpi-title">Case Workflow Status</div>
+    <div class="kpi-value" id="kpi-open" style="color: var(--accent-amber);">{{ status_counts.open + status_counts.investigating }}</div>
+    <div class="kpi-sub">Open: {{ status_counts.open }} • Investigating: {{ status_counts.investigating }} • Resolved: {{ status_counts.resolved }}</div>
   </div>
 
   <div class="kpi-card">
-    <div class="kpi-title">System Test Health</div>
-    <div class="kpi-value" style="color: var(--accent-cyan);">48 / 48</div>
-    <div class="kpi-sub">100% Pass Rate • 60.2% Code Coverage</div>
+    <div class="kpi-title">Telemetry Health</div>
+    <div class="kpi-value" style="color: {% if diag_summary.silent_channels > 0 %}var(--accent-rose){% else %}var(--accent-emerald){% endif %};">
+      {{ telemetry_channels|length - diag_summary.silent_channels }} / {{ telemetry_channels|length }}
+    </div>
+    <div class="kpi-sub">{{ diag_summary.silent_channels }} silent/missing channels detected</div>
+  </div>
+</div>
+
+<!-- Severity Breakdown & Case Funnel -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">📊 Incident Severity Distribution</div>
+      <span class="mono" style="font-size:0.75rem;color:var(--text-dim);" id="last-refresh-label">Synced just now</span>
+    </div>
+    {% set max_sev = [sev_counts.critical, sev_counts.high, sev_counts.medium, sev_counts.low, 1]|max %}
+    {% for label, count, color in [
+      ('Critical', sev_counts.critical, 'var(--sev-critical)'),
+      ('High', sev_counts.high, 'var(--sev-high)'),
+      ('Medium', sev_counts.medium, 'var(--sev-medium)'),
+      ('Low', sev_counts.low, 'var(--sev-low)')
+    ] %}
+      <div style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:4px;">
+          <span>{{ label }}</span>
+          <span class="mono" id="sev-{{ label|lower }}">{{ count }}</span>
+        </div>
+        <div style="height:8px;background:var(--bg-base);border-radius:4px;overflow:hidden;">
+          <div style="width:{{ (count / max_sev * 100)|round(1) }}%;height:100%;background:{{ color }};transition:width .3s;"></div>
+        </div>
+      </div>
+    {% endfor %}
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <a href="{{ url_for('experiments_page') }}" class="btn btn-primary btn-sm">Correlation Experiments →</a>
+      <a href="{{ url_for('simulator_page') }}" class="btn btn-emerald btn-sm">Launch Triage Simulator →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🩺 Detection &amp; Sensor Health Snapshot</div>
+      <a href="{{ url_for('detection_health_page') }}" class="btn btn-secondary btn-sm">Full Diagnostics →</a>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      {% for ch in telemetry_channels[:6] %}
+        <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:6px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:0.75rem;color:var(--text-main);">{{ ch.label[:28] }}</span>
+          <span class="badge {% if ch.status == 'active' %}badge-resolved{% elif ch.status == 'idle_in_store' %}badge-low{% else %}badge-medium{% endif %}">
+            {{ ch.status.replace('_', ' ') }}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
   </div>
 </div>
 
@@ -36,52 +91,53 @@
   <!-- Incidents Overview -->
   <div class="card">
     <div class="card-header">
-      <div class="card-title">
-        <span>⚡</span> Active Correlated Incidents
+      <div class="card-title">⚡ Active Correlated Incidents</div>
+      <div style="display:flex;gap:8px;">
+        <a href="{{ url_for('investigations_queue_page') }}" class="btn btn-secondary btn-sm">Case Queue →</a>
+        <a href="{{ url_for('incidents_page') }}" class="btn btn-primary btn-sm">Graph Studio →</a>
       </div>
-      <a href="{{ url_for('incidents_page') }}" class="btn btn-secondary" style="font-size: 0.78rem; padding: 4px 10px;">
-        Open Graph Studio →
-      </a>
     </div>
 
     {% if incidents %}
-      <div style="display: flex; flex-direction: column; gap: 12px;">
-        {% for inc in incidents %}
-          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span class="mono" style="font-size: 0.8rem; font-weight: 600; color: var(--accent-cyan);">
-                {{ inc.incident_id[:13] }}...
-              </span>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        {% for inc in incidents[:5] %}
+          {% set wf = workflows.get(inc.incident_id, {'status': 'open', 'assigned_analyst': ''}) %}
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="mono" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan);">
+                  {{ inc.incident_id[:12] }}
+                </span>
+                <span class="badge badge-{{ wf.status }}">{{ wf.status }}</span>
+              </div>
               <span class="badge badge-{{ inc.severity }}">
                 {{ inc.severity }} ({{ (inc.score * 100)|round(1) }}/100)
               </span>
             </div>
 
-            <div style="display: flex; gap: 16px; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+            <div style="display: flex; gap: 14px; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 8px; flex-wrap:wrap;">
               <span><strong>{{ inc.alert_count or inc.alerts|length }}</strong> Alerts</span>
               <span><strong>{{ inc.hosts|length }}</strong> Hosts ({{ inc.hosts|join(', ') }})</span>
-              <span><strong>{{ inc.techniques|length }}</strong> Techniques</span>
+              <span>Assignee: <strong>{{ wf.assigned_analyst or 'Unassigned' }}</strong></span>
             </div>
 
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              {% for t in inc.techniques %}
-                <span class="mono" style="font-size: 0.7rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">
-                  {{ t }}
-                </span>
-              {% endfor %}
-            </div>
-
-            <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
-              <a href="{{ url_for('incidents_page', id=inc.incident_id) }}" class="btn btn-primary" style="font-size: 0.75rem; padding: 5px 12px;">
-                Inspect Attack Graph →
-              </a>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap:wrap;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                {% for t in inc.techniques[:4] %}
+                  <span class="mono" style="font-size: 0.68rem; background: var(--bg-surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-strong);">{{ t }}</span>
+                {% endfor %}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <a href="{{ url_for('api_case_report', cid=inc.incident_id, format='pdf') }}" class="btn btn-secondary btn-sm">PDF</a>
+                <a href="{{ url_for('incidents_page', id=inc.incident_id) }}" class="btn btn-primary btn-sm">Attack Graph →</a>
+              </div>
             </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
       <div style="color: var(--text-muted); padding: 20px; text-align: center;">
-        No synthesized incidents available. Run the correlation engine to generate attack graphs.
+        No synthesized incidents in store yet. <a href="{{ url_for('correlate_page') }}" style="color:var(--accent-cyan);">Replay a dataset</a> or <a href="/workbench/#import" style="color:var(--accent-cyan);">open Browser Workbench</a>.
       </div>
     {% endif %}
   </div>
@@ -89,76 +145,89 @@
   <!-- Operational Activity -->
   <div class="card">
     <div class="card-header">
-      <div class="card-title">
-        <span>📜</span> Operational Session Activity
-      </div>
-      <a href="{{ url_for('sessions_page') }}" class="btn btn-secondary" style="font-size: 0.78rem; padding: 4px 10px;">
-        View Full Audit Log →
-      </a>
+      <div class="card-title">📜 Operational Session Activity</div>
+      <a href="{{ url_for('sessions_page') }}" class="btn btn-secondary btn-sm">Audit Logs →</a>
     </div>
 
     {% if recent_sessions %}
-      <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 8px;">
         {% for s in recent_sessions %}
-          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 0.82rem;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; font-size: 0.8rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
               <span class="mono" style="color: var(--accent-cyan); font-weight: 600;">{{ s.action }}</span>
-              <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">
-                {{ s.timestamp[:19] }}
-              </span>
+              <span class="mono" style="font-size: 0.7rem; color: var(--text-dim);">{{ s.timestamp[:19] }}</span>
             </div>
-            <div style="color: var(--text-muted); font-size: 0.78rem;">
-              Operator: <span class="mono" style="color: var(--text-main);">{{ s.operator }}</span> • Status: <span class="mono" style="color: var(--accent-emerald);">{{ s.status }}</span>
+            <div style="color: var(--text-muted); font-size: 0.76rem;">
+              Operator: <span class="mono" style="color: var(--text-main);">{{ s.user or s.operator }}</span> • Status: <span class="mono" style="color: var(--accent-emerald);">{{ s.status }}</span>
             </div>
-            {% if s.details and s.details.note %}
-              <div style="margin-top: 6px; padding: 6px 10px; background: var(--bg-surface); border-radius: 4px; color: var(--text-main); font-style: italic;">
-                "{{ s.details.note }}"
-              </div>
-            {% endif %}
           </div>
         {% endfor %}
       </div>
     {% else %}
-      <div style="color: var(--text-muted); padding: 20px; text-align: center;">
-        No operational log events recorded yet.
-      </div>
+      <div style="color: var(--text-muted); padding: 20px; text-align: center;">No operational log events recorded yet.</div>
     {% endif %}
   </div>
 </div>
 
 <!-- Quick Launchpad -->
-<div class="card" style="margin-top: 20px;">
+<div class="card">
   <div class="card-header">
-    <div class="card-title">🚀 Analyst Quick-Action Launchpad</div>
+    <div class="card-title">🚀 Security Operations &amp; Research Launchpad</div>
   </div>
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
-    <a href="{{ url_for('correlate_page') }}" style="text-decoration: none; color: inherit;">
-      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
-        <div style="font-size: 1.1rem; margin-bottom: 6px;">🧪 Correlation Playground</div>
-        <div style="font-size: 0.8rem; color: var(--text-muted);">Test custom sliding window & gap parameters against live attack streams.</div>
+  <div class="grid-4" style="margin-bottom:0;">
+    <a href="{{ url_for('incidents_page') }}" style="text-decoration:none;color:inherit;">
+      <div style="background:var(--bg-elevated);padding:14px;border-radius:8px;border:1px solid var(--border-subtle);">
+        <div style="font-weight:700;margin-bottom:4px;">🕸 Interactive Attack Graph</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Trace root causes, expand entity hops, and inspect explainable scoring.</div>
       </div>
     </a>
-
-    <a href="{{ url_for('rules_page') }}" style="text-decoration: none; color: inherit;">
-      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
-        <div style="font-size: 1.1rem; margin-bottom: 6px;">🔍 Sigma Rule Catalog</div>
-        <div style="font-size: 0.8rem; color: var(--text-muted);">Inspect 13 rules, compile live to Elasticsearch Query DSL, run unit test fixtures.</div>
+    <a href="{{ url_for('experiments_page') }}" style="text-decoration:none;color:inherit;">
+      <div style="background:var(--bg-elevated);padding:14px;border-radius:8px;border:1px solid var(--border-subtle);">
+        <div style="font-weight:700;margin-bottom:4px;">🧬 Correlation Lab</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Compare 5 clustering strategies on precision, recall, latency, and RAM.</div>
       </div>
     </a>
-
-    <a href="{{ url_for('playbooks_page') }}" style="text-decoration: none; color: inherit;">
-      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
-        <div style="font-size: 1.1rem; margin-bottom: 6px;">🛡 Playbook Safety Runner</div>
-        <div style="font-size: 0.8rem; color: var(--text-muted);">Simulate containment with dry-run mode, approver checks, and recovery plans.</div>
+    <a href="{{ url_for('simulator_page') }}" style="text-decoration:none;color:inherit;">
+      <div style="background:var(--bg-elevated);padding:14px;border-radius:8px;border:1px solid var(--border-subtle);">
+        <div style="font-weight:700;margin-bottom:4px;">⏱ Analyst Triage Simulator</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Measure real-time investigation accuracy and Time-to-Triage speedup.</div>
       </div>
     </a>
-
-    <a href="{{ url_for('metrics_page') }}" style="text-decoration: none; color: inherit;">
-      <div style="background: var(--bg-elevated); padding: 16px; border-radius: 8px; border: 1px solid var(--border-subtle); transition: all 0.15s ease;" onmouseover="this.style.borderColor='var(--accent-cyan)'" onmouseout="this.style.borderColor='var(--border-subtle)'">
-        <div style="font-size: 1.1rem; margin-bottom: 6px;">📊 ATT&CK & Benchmarks</div>
-        <div style="font-size: 0.8rem; color: var(--text-muted);">Examine sensitivity curves, noise reduction tables, and MITRE heatmap matrix.</div>
+    <a href="{{ url_for('rules_page') }}" style="text-decoration:none;color:inherit;">
+      <div style="background:var(--bg-elevated);padding:14px;border-radius:8px;border:1px solid var(--border-subtle);">
+        <div style="font-weight:700;margin-bottom:4px;">🛠 Sigma Rule Studio</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Author, validate, version, and historically replay Sigma rules.</div>
       </div>
     </a>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let liveEnabled = true;
+  function toggleLiveRefresh() {
+    liveEnabled = !liveEnabled;
+    const label = document.getElementById('live-state');
+    label.textContent = liveEnabled ? 'ON' : 'PAUSED';
+    label.style.color = liveEnabled ? 'var(--accent-emerald)' : 'var(--accent-amber)';
+  }
+  async function pollDashboard() {
+    if (!liveEnabled) return;
+    try {
+      const resp = await fetch('/api/v1/dashboard/summary');
+      if (!resp.ok) return;
+      const d = await resp.json();
+      document.getElementById('kpi-incidents').textContent = d.incident_count;
+      document.getElementById('kpi-open').textContent = (d.status_counts.open || 0) + (d.status_counts.investigating || 0);
+      ['critical', 'high', 'medium', 'low'].forEach(s => {
+        const el = document.getElementById('sev-' + s);
+        if (el) el.textContent = d.severity_counts[s] || 0;
+      });
+      document.getElementById('global-notif-count').textContent = d.unread_notifications || 0;
+      document.getElementById('last-refresh-label').textContent = 'Synced ' + new Date().toISOString().slice(11, 19) + ' UTC';
+    } catch {}
+  }
+  setInterval(pollDashboard, {{ platform_settings.get('auto_refresh_seconds', 30) }} * 1000);
+</script>
 {% endblock %}

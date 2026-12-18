@@ -107,6 +107,19 @@ def register_workbench(app: Flask, root: Path, store: CaseStore) -> None:
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         count = len(result["incidents"])
+        pstore = app.config.get("PLATFORM_STORE")
+        if pstore is not None:
+            for inc in result["incidents"]:
+                sev = str(inc.get("severity", "info")).lower()
+                if sev in ("critical", "high"):
+                    pstore.add_notification(
+                        kind="critical_incident",
+                        severity=sev,
+                        title=f"{sev.upper()} incident correlated ({inc['incident_id'][:10]})",
+                        message=f"{inc.get('alert_count', 0)} alerts across {', '.join(inc.get('hosts', [])) or 'unknown hosts'}",
+                        resource_id=inc["incident_id"],
+                        actor=g.actor,
+                    )
         return jsonify(**result, status="success", duration_s=round(time.monotonic() - start, 4),
                        raw_alert_count=len(records), incident_count=count,
                        noise_reduction_pct=round(100 * (1 - count / len(records)), 1),

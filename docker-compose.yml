@@ -1,0 +1,33 @@
+services:
+  aegis-web:
+    build: .
+    container_name: aegis-platform
+    ports:
+      - "5000:5000"
+    environment:
+      - AEGIS_DB=/data/workbench.sqlite3
+      - AEGIS_PG_DSN=${AEGIS_PG_DSN:-}
+      - AEGIS_USERS_FILE=${AEGIS_USERS_FILE:-}
+    volumes:
+      - aegis_data:/data
+      - ./reports:/app/reports
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegis-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aegis}
+      POSTGRES_USER: ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_aegis_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "5432:5432"
+
+volumes:
+  aegis_data:
+  postgres_data:

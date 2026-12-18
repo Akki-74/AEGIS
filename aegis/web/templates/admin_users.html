@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; Roles — AEGIS{% endblock %}
+{% block page_title %}Role-Based Access Control &amp; Multi-User Workspaces{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">👥 Registered Analysts &amp; RBAC Roles ({{ users|length }})</div></div>
+    <table class="data-table" style="margin-bottom:14px;">
+      <thead><tr><th>Username</th><th>Role</th><th>Workspace</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td class="mono" style="font-weight:700;">{{ u.username }}</td>
+            <td><span class="badge badge-low">{{ u.role }}</span></td>
+            <td class="mono">{{ u.workspace }}</td>
+            <td><span class="badge badge-resolved">{{ 'ACTIVE' if u.active else 'DISABLED' }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <form onsubmit="event.preventDefault(); saveUser();" style="background:var(--bg-surface);padding:12px;border-radius:8px;border:1px solid var(--border-subtle);">
+      <strong style="font-size:0.8rem;display:block;margin-bottom:8px;">Add / Update Analyst Role</strong>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;">
+        <input type="text" id="rbac-user" placeholder="username" required>
+        <select id="rbac-role">{% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select>
+        <input type="text" id="rbac-ws" value="default" placeholder="workspace">
+        <button type="submit" class="btn btn-primary btn-sm">Save User</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div class="card-title">🗂 Investigation Workspaces ({{ workspaces|length }})</div></div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      {% for ws in workspaces %}
+        <div style="background:var(--bg-elevated);padding:10px 12px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <strong class="mono" style="color:var(--accent-cyan);">{{ ws.name }}</strong>
+            <div style="font-size:0.75rem;color:var(--text-muted);">{{ ws.description }}</div>
+          </div>
+          <a href="{{ url_for('investigations_queue_page', workspace=ws.name) }}" class="btn btn-secondary btn-sm">Open Queue</a>
+        </div>
+      {% endfor %}
+    </div>
+    <form onsubmit="event.preventDefault(); createWorkspace();" style="background:var(--bg-surface);padding:12px;border-radius:8px;border:1px solid var(--border-subtle);">
+      <strong style="font-size:0.8rem;display:block;margin-bottom:8px;">Create New Investigation Workspace</strong>
+      <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:8px;">
+        <input type="text" id="ws-name" placeholder="workspace-slug" required>
+        <input type="text" id="ws-desc" placeholder="Workspace purpose / team isolation">
+        <button type="submit" class="btn btn-secondary btn-sm">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">🔐 Permission Matrix by Role</div></div>
+  <table class="data-table">
+    <thead><tr><th>Role</th><th>Granted Capabilities</th></tr></thead>
+    <tbody>
+      {% for role_name, perms in permissions.items() %}
+        <tr>
+          <td><span class="badge badge-low">{{ role_name }}</span></td>
+          <td class="mono" style="font-size:0.74rem;">{{ perms|sort|join(', ') }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function saveUser() {
+    const resp = await fetch('/api/v1/admin/users', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('rbac-user').value,
+        role: document.getElementById('rbac-role').value,
+        workspace: document.getElementById('rbac-ws').value
+      })
+    });
+    const d = await resp.json();
+    if (resp.ok) window.location.reload();
+    else alert(d.error || 'Error saving user');
+  }
+  async function createWorkspace() {
+    const resp = await fetch('/api/v1/admin/workspaces', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('ws-name').value,
+        description: document.getElementById('ws-desc').value
+      })
+    });
+    if (resp.ok) window.location.reload();
+    else alert('Error creating workspace');
+  }
+</script>
+{% endblock %}

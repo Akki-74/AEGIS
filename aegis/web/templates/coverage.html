@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}ATT&amp;CK Heatmap — AEGIS{% endblock %}
+{% block page_title %}MITRE ATT&amp;CK Detection Coverage &amp; Gap Heatmap{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+  <div class="kpi-card">
+    <div class="kpi-title">Matrix Coverage</div>
+    <div class="kpi-value" style="color:var(--accent-cyan);">{{ diag.summary.matrix_coverage_pct }}%</div>
+    <div class="kpi-sub">Enterprise priority technique matrix</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Fixture-Verified Rules</div>
+    <div class="kpi-value" style="color:var(--accent-emerald);">{{ diag.summary.tested_coverage_pct }}%</div>
+    <div class="kpi-sub">{{ diag.summary.healthy_rules }} of {{ diag.summary.total_rules }} passing CI tests</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Rules Needing Tuning</div>
+    <div class="kpi-value" style="color:var(--accent-amber);">{{ diag.summary.needs_tuning_rules }}</div>
+    <div class="kpi-sub">Flagged by analyst FP feedback</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-title">Navigator Layer Export</div>
+    <div class="kpi-value" style="font-size:1rem;padding-top:6px;">
+      <a href="{{ url_for('metrics_page') }}" class="btn btn-primary btn-sm">View Full Metrics</a>
+    </div>
+    <div class="kpi-sub">ATT&amp;CK Enterprise v14 aligned</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🗺 Tactic-by-Technique Coverage Heatmap</div>
+    <div style="display:flex;gap:12px;font-size:0.74rem;">
+      <span><span class="badge badge-resolved">■</span> Tested &amp; Passing</span>
+      <span><span class="badge badge-medium">■</span> Rule Defined (Needs Fixture)</span>
+      <span><span class="badge badge-closed">■</span> Detection Gap</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;">
+    {% for col in diag.heatmap %}
+      <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:10px;">
+        <div style="font-size:0.76rem;font-weight:800;text-transform:uppercase;color:var(--accent-cyan);padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--border-subtle);">
+          {{ col.tactic }}
+        </div>
+        {% for cell in col.techniques %}
+          <div style="padding:8px;border-radius:6px;margin-bottom:6px;border:1px solid {% if cell.coverage == 'tested_covered' %}rgba(16,185,129,0.5){% elif cell.coverage == 'untested_covered' %}rgba(245,158,11,0.5){% else %}var(--border-subtle){% endif %};background:{% if cell.coverage == 'tested_covered' %}rgba(16,185,129,0.12){% elif cell.coverage == 'untested_covered' %}rgba(245,158,11,0.12){% else %}var(--bg-base){% endif %};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong class="mono" style="font-size:0.74rem;">{{ cell.technique_id }}</strong>
+              <span style="font-size:0.68rem;color:var(--text-muted);">{{ cell.rule_count }} rule(s)</span>
+            </div>
+            <div style="font-size:0.75rem;margin-top:2px;color:var(--text-main);">{{ cell.name }}</div>
+            {% if cell.rules %}
+              <div style="margin-top:5px;">
+                {% for r in cell.rules %}
+                  <a href="{{ url_for('rules_page', id=r.id) }}" style="display:block;font-size:0.68rem;color:var(--accent-cyan);text-decoration:none;">→ {{ r.title[:32] }}</a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div style="font-size:0.68rem;color:var(--text-dim);margin-top:3px;">Gap: No active Sigma rule</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
